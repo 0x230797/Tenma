@@ -62,11 +62,13 @@ function writeFileAtomic(string $path, string $contents): void {
     $directory = dirname($path);
     ensureDir($directory);
 
+    $length = strlen($contents);
+
     // Nombre temporal aleatorio dentro del mismo directorio para que rename()
     // sea atómico y no cruce volúmenes. Se evita tempnam() porque en Windows
     // puede acabar creando el archivo en el directorio temporal del sistema.
     $temporary = $directory . '/.tenma-' . bin2hex(random_bytes(8)) . '.tmp';
-    $written = @file_put_contents($temporary, $contents, LOCK_EX) === strlen($contents);
+    $written = @file_put_contents($temporary, $contents, LOCK_EX) === $length;
 
     if ($written) {
         @chmod($temporary, 0644);
@@ -75,8 +77,16 @@ function writeFileAtomic(string $path, string $contents): void {
         return;
     }
 
+    if (!$written) {
+        if (@file_put_contents($path, $contents, LOCK_EX) === $length) {
+            @chmod($path, 0644);
+            return;
+        }
+        throw new RuntimeException('No se pudo guardar el archivo: ' . $path);
+    }
+
     // Respaldo: escritura directa con bloqueo.
-    if ($written && @file_put_contents($path, $contents, LOCK_EX) === strlen($contents)) {
+    if (@file_put_contents($path, $contents, LOCK_EX) === $length) {
         @unlink($temporary);
         return;
     }
@@ -130,7 +140,7 @@ HTACCESS;
     return [
         $config['uploadfolder'] . '.htaccess' => <<<HTACCESS
 # Tenma - archivo generado automáticamente. No editar a mano.
-# Tenma-htaccess-version: 10
+# Tenma-htaccess-version: 11
 Options -ExecCGI -Indexes -Includes
 RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
 AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
@@ -151,14 +161,14 @@ HTACCESS,
 
         $config['databasefolder'] . '.htaccess' => <<<HTACCESS
 # Tenma - archivo generado automáticamente. No editar a mano.
-# Tenma-htaccess-version: 10
+# Tenma-htaccess-version: 11
 Options -Indexes
 {$denyAuthz}
 HTACCESS,
 
         '.htaccess' => <<<HTACCESS
 # Tenma - archivo generado automáticamente. No editar a mano.
-# Tenma-htaccess-version: 10
+# Tenma-htaccess-version: 11
 Options -Indexes
 
 <IfModule mod_rewrite.c>
@@ -194,6 +204,10 @@ Options -Indexes
 {$denyAuthz}
 </FilesMatch>
 
+<FilesMatch "^PASS\.txt$">
+{$denyAuthz}
+</FilesMatch>
+
 <FilesMatch "^\.(?!htaccess$)">
 {$denyAuthz}
 </FilesMatch>
@@ -217,7 +231,7 @@ function syncHtaccessFiles(array $config): void {
         $needsWrite = !is_file($path);
         if (!$needsWrite) {
             $existing = (string)@file_get_contents($path);
-            $needsWrite = strpos($existing, 'Tenma-htaccess-version: 10') === false;
+            $needsWrite = strpos($existing, 'Tenma-htaccess-version: 11') === false;
         }
         if ($needsWrite) {
             writeFileAtomic($path, $content);
@@ -522,6 +536,9 @@ function startAdminSession(array $config): void {
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     ini_set('session.cookie_httponly', '1');
+    ini_set('session.cookie_secure', isHttps($config) ? '1' : '0');
+    ini_set('session.cookie_samesite', 'Lax');
+    ini_set('session.cache_limiter', 'nocache');
 
     session_name('tenma_admin');
     session_set_cookie_params([
@@ -532,7 +549,9 @@ function startAdminSession(array $config): void {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-    session_start();
+    if (!session_start()) {
+        throw new RuntimeException('No se pudo iniciar la sesión de administración.');
+    }
 }
 
 /**
@@ -667,8 +686,14 @@ function assertSameOriginRequest(array $config): void {
 
     $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
     if ($origin !== '' && $origin !== 'null') {
-        $originHost = strtolower((string)parse_url($origin, PHP_URL_HOST));
+        $originParts = parse_url($origin);
+        $originScheme = is_array($originParts) ? strtolower((string)($originParts['scheme'] ?? '')) : '';
+        $originHost = is_array($originParts) ? strtolower((string)($originParts['host'] ?? '')) : '';
         if ($originHost === '' || $originHost !== $host) {
+            showError($config, 'La solicitud fue bloqueada por seguridad. Recarga la página e inténtalo de nuevo.', 403);
+        }
+        $expectedScheme = isHttps($config) ? 'https' : 'http';
+        if ($originScheme !== $expectedScheme) {
             showError($config, 'La solicitud fue bloqueada por seguridad. Recarga la página e inténtalo de nuevo.', 403);
         }
         return;
@@ -676,11 +701,20 @@ function assertSameOriginRequest(array $config): void {
 
     $referer = (string)($_SERVER['HTTP_REFERER'] ?? '');
     if ($referer !== '') {
-        $refererHost = strtolower((string)parse_url($referer, PHP_URL_HOST));
+        $refererParts = parse_url($referer);
+        $refererScheme = is_array($refererParts) ? strtolower((string)($refererParts['scheme'] ?? '')) : '';
+        $refererHost = is_array($refererParts) ? strtolower((string)($refererParts['host'] ?? '')) : '';
         if ($refererHost === '' || $refererHost !== $host) {
             showError($config, 'La solicitud fue bloqueada por seguridad. Recarga la página e inténtalo de nuevo.', 403);
         }
+        $expectedScheme = isHttps($config) ? 'https' : 'http';
+        if ($refererScheme !== $expectedScheme) {
+            showError($config, 'La solicitud fue bloqueada por seguridad. Recarga la página e inténtalo de nuevo.', 403);
+        }
+        return;
     }
+
+    showError($config, 'La solicitud fue bloqueada por seguridad. Recarga la página e inténtalo de nuevo.', 403);
 }
 
 /**

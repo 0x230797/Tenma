@@ -260,6 +260,10 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
         $password = inputString($_POST, 'managepassword');
         $hash     = adminPasswordHash($config);
 
+        if (hash_equals(DEFAULT_ADMIN_PASSWORD_HASH, $hash)) {
+            showError($config, 'El acceso está bloqueado mientras siga configurada la contraseña de administrador de ejemplo.', 403);
+        }
+
         // Se evalúan ambos factores siempre para no revelar por tiempos si el
         // nombre de usuario existe.
         $validUser = hash_equals((string)$config['adminusername'], trim($username));
