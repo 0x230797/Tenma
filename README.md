@@ -1,6 +1,6 @@
 # Tenma
 
-Tenma es un tablón anónimo de discusión inspirado en los *imageboards*. La aplicación está implementada principalmente en `index.php`, utiliza SQLite para guardar publicaciones, reportes, baneos y ajustes, y genera HTML estático para las páginas públicas. PHP sirve las páginas generadas, procesa publicaciones y reportes, y ejecuta las acciones administrativas.
+Tenma es un tablón anónimo de discusión inspirado en los *imageboards*. Guarda publicaciones, reportes, baneos y ajustes en SQLite; PHP consulta esos datos y renderiza cada página al solicitarla. `index.php` enruta las peticiones, `config.php` contiene la configuración y `app/` separa el arranque, las utilidades, el acceso a datos, las vistas, los recursos y los controladores. Las imágenes subidas continúan almacenándose en `uploads/`.
 
 ## Funciones principales
 
@@ -9,14 +9,18 @@ Tenma es un tablón anónimo de discusión inspirado en los *imageboards*. La ap
 - Citar publicaciones con `>>123`; mostrar enlaces de vuelta a las publicaciones que las citan.
 - Dar formato a comentarios: greentext (`>texto`), pinktext (`<texto`), negrita (`**texto**`), cursiva (`~texto~`) y subrayado (`_texto_`).
 - Mostrar actividad reciente, un directorio de tablones, imágenes y estadísticas en la página principal.
+- Ofrecer una página de donaciones con enlaces configurables para PayPal y wallets de Bitcoin, Ethereum, Litecoin y Monero.
+- Publicar, editar y eliminar noticias desde la pestaña **Blog / Noticias** del panel de administración.
 - Separar hilos y respuestas por tablón: General, Videojuegos, Anime y manga, Meta / soporte y NSFW (+18). Las publicaciones existentes se conservan en General al actualizar.
 - Usar el tablón desde escritorio o móvil, ocultar publicaciones localmente en el navegador y eliminar las propias.
 - Reportar contenido desde el menú de una publicación.
-- Administrar reportes, publicaciones, baneos, avisos, hilos fijados o bloqueados y el estado general de las publicaciones.
+- Administrar reportes, publicaciones pendientes, baneos, avisos, hilos fijados o bloqueados y el estado general de las publicaciones.
 - Banear por el hash asociado a una publicación durante 1 hora, 1 día, 7 días, 30 días o permanentemente.
-- Generar páginas HTML, estilos, JavaScript, iconos, reglas, ayuda, sitemap y archivos de control para Apache.
+- Servir las páginas, los estilos, JavaScript y los iconos directamente desde PHP.
 
 El tablón no requiere cuentas: el nombre es opcional y, si se deja vacío, se usa `defaultname`. `forcedanonymity` permite ignorar los nombres ingresados. Si se inicia sesión en el panel, las publicaciones realizadas durante esa sesión aparecen identificadas como «Administrador».
+
+El modo seguro de publicaciones se puede activar en **Administración → Ajustes**. Cuando está activo, los hilos y respuestas de los usuarios no son visibles hasta que se aprueban desde **Pendientes**; el administrador puede aprobarlos o rechazarlos. Las publicaciones del administrador se muestran directamente. El modo está desactivado inicialmente para conservar el comportamiento existente.
 
 ## Requisitos
 
@@ -26,7 +30,8 @@ El tablón no requiere cuentas: el nombre es opcional y, si se deja vacío, se u
 - Permisos de lectura y escritura para PHP en el proyecto y sus carpetas de datos.
 - Una sesión de PHP funcional para el acceso administrativo.
 
-No se necesita Composer ni un proceso de compilación. Para recibir imágenes de hasta 3 MB, revisa también `upload_max_filesize` y `post_max_size` en la configuración de PHP: ambos deben permitir el tamaño configurado en Tenma.
+No se necesita Composer ni un proceso de compilación.
+Para recibir imágenes de hasta 3 MB, revisa también `upload_max_filesize` y `post_max_size` en la configuración de PHP: ambos deben permitir el tamaño configurado en Tenma.
 
 ## Instalación
 
@@ -37,15 +42,17 @@ No se necesita Composer ni un proceso de compilación. Para recibir imágenes de
    ```
 
 2. Habilita `mod_rewrite` y permite que Apache lea los archivos `.htaccess` del proyecto.
-3. Asegúrate de que PHP pueda escribir en el proyecto. Tenma crea las carpetas de datos y los archivos generados al inicializarse.
-4. Edita `$config` al principio de `index.php`. Como mínimo, cambia la contraseña inicial de administración antes de exponer el sitio.
+3. Asegúrate de que PHP pueda escribir en el proyecto. Tenma crea la base SQLite, las carpetas de datos y los archivos `.htaccess` de protección que falten.
+4. Edita `$config` al principio de `config.php`. Como mínimo, cambia la contraseña inicial de administración antes de exponer el sitio.
 5. Abre el sitio, por ejemplo, en `http://localhost/Tenma/`.
 
-En una instalación nueva, el primer acceso prepara SQLite, crea carpetas y reglas `.htaccess` que falten, genera iconos y páginas, y redirige a `index.html`. Mantén `index.php` en la ubicación configurada: las rutas relativas de datos y recursos se resuelven desde el directorio de trabajo del sitio.
+En una instalación nueva, el primer acceso prepara SQLite, crea las carpetas y reglas `.htaccess` necesarias y muestra la portada desde PHP. Las rutas públicas usan formatos como `/b/` para un tablón, `/hilo/123/` para un hilo, `/reglas/`, `/ayuda/` y `/noticias/` para las páginas, y `/overboard/` para la vista general. Las rutas `.html` y `/threads/` anteriores siguen siendo compatibles. Mantén `index.php` en la raíz del sitio.
 
 ## Configuración
 
-Los valores configurables están en el arreglo `$config` al inicio de `index.php`.
+Los valores configurables están en el arreglo `$config` al inicio de `config.php`.
+Los métodos de pago se configuran en `$config['donations']`: define el enlace HTTPS de `paypal` y la dirección `address` de cada wallet. La página `/donaciones/` muestra solo los métodos que tengan una dirección configurada.
+Las noticias se crean, editan y eliminan desde **Administración → Blog / Noticias** y se publican directamente en `/noticias/`. El contenido admite texto plano y saltos de línea.
 Los tablones se definen en `$config['boards']` con un `slug`, un nombre y una descripción. Cada tablón tiene páginas y límites propios; las respuestas siempre permanecen en el tablón de su hilo. El aviso +18 de NSFW informa sobre el contenido, pero no verifica la edad del visitante.
 
 
@@ -55,16 +62,16 @@ Las capturas de pantalla de la aplicación se guardan en `preview/`.
 
 | Captura | Descripción |
 | --- | --- |
-| ![Página de inicio](preview/01.png) | `Página de inicio` |
-| ![Página de inicio](preview/02.png) | `Página de las publicaciones` |
-| ![Página de inicio](preview/03.png) | `Página de las respuestas` |
-| ![Página de inicio](preview/04.png) | `Página de publicaciones bloqueadas` |
-| ![Página de inicio](preview/05.png) | `Página de reglas` |
-| ![Página de inicio](preview/06.png) | `Página de ayuda` |
-| ![Página de inicio](preview/07.png) | `Página de inicio de sesión` |
-| ![Página de inicio](preview/08.png) | `Página de la administración` |
-| ![Página de inicio](preview/09.png) | `Página de ajustes` |
+| ![Página de inicio](preview/01.png) | `Página de inicio de Tenma` |
+| ![Página de inicio](preview/02.png) | `Página de las publicaciones de Tenma` |
+| ![Página de inicio](preview/03.png) | `Página de las respuestas de Tenma` |
+| ![Página de inicio](preview/04.png) | `Página de publicaciones bloqueadas de Tenma` |
+| ![Página de inicio](preview/05.png) | `Página de reglas de Tenma` |
+| ![Página de inicio](preview/06.png) | `Página de ayuda de Tenma` |
+| ![Página de inicio](preview/07.png) | `Página de inicio de sesión de Tenma` |
+| ![Página de inicio](preview/08.png) | `Página de la administración de Tenma` |
+| ![Página de inicio](preview/09.png) | `Página de ajustes de Tenma` |
 
 ## Funciones no incluidas y licencia
 
-El código de la aplicación se concentra en `index.php`; `style.css`, `tenma.js`, páginas HTML, iconos y archivos `.htaccess` son recursos generados por el programa. No hay una suite de pruebas automatizada documentada en este repositorio.
+El código está separado en módulos PHP bajo `app/`. Los estilos, scripts e iconos se sirven desde endpoints de PHP; no se generan páginas HTML ni archivos de recursos. No hay una suite de pruebas automatizada documentada en este repositorio.

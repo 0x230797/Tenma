@@ -1,0 +1,60 @@
+# Tenma - archivo generado automáticamente. No editar a mano.
+# Tenma-htaccess-version: 10
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^$ index.php?view=home [L,QSA]
+    RewriteRule ^reglas/?$ index.php?view=rules [L,QSA]
+    RewriteRule ^ayuda/?$ index.php?view=help [L,QSA]
+    RewriteRule ^donaciones/?$ index.php?view=donate [L,QSA]
+    RewriteRule ^noticias/?$ index.php?view=news [L,QSA]
+    RewriteRule ^contacto/?$ index.php?view=contact [L,QSA]
+    RewriteRule ^rules/?$ index.php?view=rules [L,QSA]
+    RewriteRule ^help/?$ index.php?view=help [L,QSA]
+    RewriteRule ^overboard/pagina/([0-9]+)/?$ index.php?view=overboard&p=$1 [L,QSA]
+    RewriteRule ^overboard(?:/page/([0-9]+))?/?$ index.php?view=overboard&p=$1 [L,QSA]
+    RewriteRule ^([a-z0-9]+)/pagina/([0-9]+)/?$ index.php?view=board&board=$1&p=$2 [L,QSA]
+    RewriteRule ^([a-z0-9]+)/page/([0-9]+)/?$ index.php?view=board&board=$1&p=$2 [L,QSA]
+    RewriteRule ^hilo/([0-9]+)/?$ index.php?view=thread&num=$1 [L,QSA]
+    RewriteRule ^thread/([0-9]+)/?$ index.php?view=thread&num=$1 [L,QSA]
+    RewriteRule ^([a-z0-9]+)/?$ index.php?view=board&board=$1 [L,QSA]
+
+    # Compatibilidad con enlaces existentes.
+    RewriteRule ^index\.html$ index.php?view=home [L,QSA]
+    RewriteRule ^rules\.html$ index.php?view=rules [L,QSA]
+    RewriteRule ^help\.html$ index.php?view=help [L,QSA]
+    RewriteRule ^overboard(?:-([0-9]+))?\.html$ index.php?view=overboard&p=$1 [L,QSA]
+    RewriteRule ^board-([a-z0-9]+)(?:-([0-9]+))?\.html$ index.php?view=board&board=$1&p=$2 [L,QSA]
+    RewriteRule ^thread-([0-9]+)\.html$ index.php?view=thread&num=$1 [L,QSA]
+    RewriteRule ^threads/([0-9]+)/?$ index.php?view=thread&num=$1 [L,QSA]
+    RewriteRule ^threads/([0-9]+)/(.*)$ index.php?view=thread&num=$1 [L,QSA]
+</IfModule>
+
+<FilesMatch "\.(sqlite|sqlite3|db|db3|sql|bak|backup|log|ini|conf|env|lock|secret|sh)$">
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
+</FilesMatch>
+
+<FilesMatch "^\.(?!htaccess$)">
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "same-origin"
+    Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+    Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'"
+</IfModule>
