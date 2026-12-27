@@ -204,6 +204,8 @@ function generateStyles(array $config): string {
     .home-activity-hero .home-waifu, .home-activity-hero .index-boards-activity { margin: 0; }
     .home-waifu { margin: 12px auto; text-align: center; }
     .home-waifu img { display: block; width: auto; max-width: 100%; max-height: 240px; margin: 0 auto; object-fit: contain; }
+    .board-banner { display: flex; justify-content: center; margin: 8px auto; }
+    .board-banner img { display: block; width: auto; max-width: 100%; max-height: 120px; object-fit: contain; }
     .activity-time { color: var(--muted-text-color); float: inline-end; }
     .activity-poster-name { color: var(--poster-name-color); }
     .post-author-name { color: var(--poster-name-color); font-weight: bold; }

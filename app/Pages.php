@@ -435,6 +435,36 @@ function importantNoticeHeading(array $config): string {
     return '<h2 class="board-notice">' . e($noticeRaw) . '</h2>';
 }
 
+function randomBoardBannerHtml(): string {
+    $directory = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'imgs' . DIRECTORY_SEPARATOR . 'banners';
+    if (!is_dir($directory)) {
+        return '';
+    }
+
+    $files = scandir($directory);
+    if ($files === false) {
+        throw new RuntimeException('No se pudo leer el directorio de banners.');
+    }
+
+    $allowedExtensions = ['gif', 'jpg', 'jpeg', 'png', 'webp'];
+    $banners = array_values(array_filter(
+        $files,
+        static function (string $file) use ($directory, $allowedExtensions): bool {
+            return basename($file) === $file
+                && !is_link($directory . DIRECTORY_SEPARATOR . $file)
+                && is_file($directory . DIRECTORY_SEPARATOR . $file)
+                && in_array(strtolower(pathinfo($file, PATHINFO_EXTENSION)), $allowedExtensions, true);
+        }
+    ));
+    if ($banners === []) {
+        return '';
+    }
+
+    $banner = $banners[array_rand($banners)];
+    return '<div class="board-banner"><img src="' . e(siteUrl('imgs/banners/' . rawurlencode($banner)))
+        . '" alt="Banner del tablón"></div>';
+}
+
 /**
  * Genera una página del tablón con los hilos recientes y el formulario.
  */
@@ -453,6 +483,7 @@ function renderBoard(
     $board     = $boards[$boardSlug];
     $title     = ($config['title'] ?: 'Tenma') . ' - ' . (string)$board['name'];
     $subtitle  = (string)$board['description'];
+    $bannerHtml = randomBoardBannerHtml();
     $notice    = '<hr>';
     $pendingNotice = inputString($_GET, 'pendiente') === '1'
         ? '<div class="submission-pending" role="status">Tu publicación quedó pendiente de aprobación. Se mostrará cuando un administrador la apruebe.</div>'
@@ -548,7 +579,7 @@ function renderBoard(
 
     $adultContent = !empty($board['adult']);
     $content = ($adultContent ? adultContentWarning() : '')
-        . '<div class="board-column"><header class="board-page-heading"><h1>' . e($title) . '</h1><p>' . e($subtitle) . '</p></header><hr>'
+        . '<div class="board-column">' . $bannerHtml . '<header class="board-page-heading"><h1>' . e($title) . '</h1><p>' . e($subtitle) . '</p></header><hr>'
         . $pendingNotice . $formHtml . $notice . '<form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" data-confirm="¿Deseas eliminar las publicaciones seleccionadas?">'
         . '<input type="hidden" name="return_to" value="' . e(boardUrl($boardSlug, $pagenumber)) . '">'
         . $postHtml . $pageHtml . '</form></div>';
