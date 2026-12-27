@@ -314,14 +314,16 @@ function renderImageBlock(array $post, bool $large, array $config): string {
 }
 
 /**
- * Iconos de hilo fijado / bloqueado.
+ * Iconos de hilo fijado, bloqueado o archivado.
  */
 function renderThreadStatusIcons(array $post): string {
     $icons = '';
     if (!empty($post['pinned'])) {
         $icons .= '<img src="' . e(siteUrl('index.php?asset=thread-pin')) . '" alt="Hilo fijado" title="Hilo fijado">';
     }
-    if (!empty($post['locked'])) {
+    if (!empty($post['archived'])) {
+        $icons .= '<img src="' . e(siteUrl('index.php?asset=thread-archive')) . '" alt="Hilo archivado" title="Hilo archivado">';
+    } elseif (!empty($post['locked'])) {
         $icons .= '<img src="' . e(siteUrl('index.php?asset=thread-lock')) . '" alt="Hilo bloqueado" title="Hilo bloqueado">';
     }
     return $icons !== '' ? '<span class="thread-status-icons">' . $icons . '</span>' : '';

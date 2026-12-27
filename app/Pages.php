@@ -279,7 +279,19 @@ function renderHome(array $allposts, array $config): string {
     $subtitle = trim((string)($config['subtitle'] ?? ''));
     $boards = boardDefinitions($config);
 
-    $visiblePosts = array_values(array_filter($allposts, fn(array $post): bool => (int)$post['deleted'] === 0));
+    $archivedThreads = [];
+    foreach ($allposts as $post) {
+        if ((int)$post['parent'] === 0 && !empty($post['archived'])) {
+            $archivedThreads[(int)$post['num']] = true;
+        }
+    }
+    $visiblePosts = array_values(array_filter(
+        $allposts,
+        static function (array $post) use ($archivedThreads): bool {
+            $threadNum = (int)$post['parent'] > 0 ? (int)$post['parent'] : (int)$post['num'];
+            return (int)$post['deleted'] === 0 && !isset($archivedThreads[$threadNum]);
+        }
+    ));
     $recent = array_reverse(array_slice($visiblePosts, -10));
 
     $activityItems = '';
@@ -351,6 +363,7 @@ function renderHome(array $allposts, array $config): string {
             && isSafeUploadName((string)$post['image'])
             && (int)$post['deleted'] === 0
             && (int)$post['parent'] === 0
+            && empty($post['archived'])
             && is_file(rtrim($config['uploadfolder'], '/') . '/' . (string)$post['image'])
     ))), 0, 8);
 
@@ -565,12 +578,71 @@ function renderBoard(
     }
 
     $boardPrefix = 'board-' . $boardSlug;
-    $pageHtml = paginationHtml($pagenumber, $totalpages, $boardPrefix, $config);
+    $searchQuery = trim(inputString($_GET, 'q'));
+    $searchPageQuery = $searchQuery !== '' ? 'q=' . rawurlencode($searchQuery) : '';
+    $pageHtml = paginationHtml($pagenumber, $totalpages, $boardPrefix, $config, $searchPageQuery);
 
-    $content = '<div class="board-column">' . $bannerHtml . '<header class="board-page-heading"><h1>' . e($title) . '</h1><p>' . e($subtitle) . '</p></header><hr>'
-        . $pendingNotice . $formHtml . $notice . '<form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" data-confirm="¿Deseas eliminar las publicaciones seleccionadas?">'
-        . '<input type="hidden" name="return_to" value="' . e(boardUrl($boardSlug, $pagenumber)) . '">'
+    $boardTools = '<div class="board-thread-tools"><form class="board-thread-search" role="search" method="GET" action="'
+        . e(boardUrl($boardSlug)) . '"><input type="search" name="q" value="' . e($searchQuery)
+        . '" placeholder="Buscar..." aria-label="Buscar en títulos y comentarios iniciales"></form><span>[<a class="board-archive-link" href="'
+        . e(archiveUrl($boardSlug)) . '">Archivados</a>]</span></div>';
+    $searchEmptyNotice = $searchQuery !== '' && $threads === []
+        ? '<p class="board-search-empty" role="status">No se encontraron hilos que coincidan con la búsqueda.</p>'
+        : '';
+    $returnTo = boardUrl($boardSlug, $pagenumber)
+        . ($searchQuery !== '' ? '?q=' . rawurlencode($searchQuery) : '');
+    $content = '<div class="board-column">' . $bannerHtml . '<header class="board-page-heading"><h1>' . e($title) . '</h1><p>' . e($subtitle) . '</p></header>'
+        . $pendingNotice . '<hr>' . $formHtml . '<hr>' . $boardTools . $notice . $searchEmptyNotice
+        . '<form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" data-confirm="¿Deseas eliminar las publicaciones seleccionadas?">'
+        . '<input type="hidden" name="return_to" value="' . e($returnTo) . '">'
         . $postHtml . $pageHtml . '</form></div>';
+
+    return renderPage($title, $content, $config, [], true);
+}
+
+function renderArchivedThreads(
+    array $threads,
+    int $totalArchived,
+    array $config,
+    string $boardSlug
+): string {
+    $board = boardDefinitions($config)[$boardSlug];
+    $title = ($config['title'] ?: 'Tenma') . ' - Archivo de ' . (string)$board['name'];
+    $items = '';
+
+    foreach ($threads as $thread) {
+        $op = $thread['op'];
+        $threadNum = (int)$op['num'];
+        $subject = trim((string)$op['subject']);
+        $comment = trim(str_replace(["\r\n", "\r", "\n"], ' ', (string)$op['comment']));
+        if ($subject === '') {
+            $subject = 'Sin título';
+        }
+        $excerpt = mb_substr($comment, 0, 180);
+        if (mb_strlen($comment) > 180) {
+            $excerpt .= '...';
+        }
+
+        $items .= '<tr><td class="archive-thread-number">' . $threadNum . '</td>'
+            . '<td class="archive-thread-excerpt" title="' . e(trim($subject . ' ' . $comment)) . '">'
+            . '<strong class="archive-thread-title">' . e($subject) . '</strong>'
+            . ($excerpt !== '' ? ' ' . e($excerpt) : '')
+            . '</td><td class="archive-thread-view">[<a href="' . e(threadUrl($threadNum)) . '">Ver</a>]</td></tr>';
+    }
+
+    if ($items === '') {
+        $items = '<tr><td class="archive-thread-empty" colspan="3">Todavía no hay hilos archivados en este tablón.</td></tr>';
+    }
+
+    $table = '<div class="archive-table-wrap"><table class="archive-thread-table"><thead><tr>'
+        . '<th scope="col" class="archive-thread-number">No.</th>'
+        . '<th scope="col">Extracto</th><th scope="col" class="archive-thread-view" aria-label="Acción"></th>'
+        . '</tr></thead><tbody>' . $items . '</tbody></table></div>';
+    $content = '<div class="board-column"><header class="board-page-heading"><h1>Archivo de /'
+        . e($boardSlug) . '/ — ' . e((string)$board['name']) . '</h1><p>'
+        . $totalArchived . ' de 50 hilos archivados · Solo lectura</p></header>'
+        . '<p><a href="' . e(boardUrl($boardSlug)) . '">Volver al tablón</a></p><hr>'
+        . $table . '</div>';
 
     return renderPage($title, $content, $config, [], true);
 }
@@ -627,9 +699,11 @@ function renderThread(array $thread, array $allposts, array $config): string {
 </form></div>
 </div>';
 
-    $replySection = !empty($op['locked'])
+    $replySection = !empty($op['archived'])
+        ? '<p class="thread-closed">Hilo archivado.<br>Se conserva para su lectura, pero no admite nuevas respuestas.</p>'
+        : (!empty($op['locked'])
         ? '<p class="thread-closed">Hilo cerrado.<br>No se permite responder en este momento.</p>'
-        : $replyForm;
+        : $replyForm);
     $pendingNotice = inputString($_GET, 'pendiente') === '1'
         ? '<div class="submission-pending" role="status">Tu respuesta quedó pendiente de aprobación. Se mostrará cuando un administrador la apruebe.</div>'
         : '';
@@ -674,7 +748,8 @@ function paginationHtml(int $current, int $total, string $base, array $config, s
         $href = fn(int $index): string => pageUrl('overboard', ['p' => $index]);
     } elseif ($base !== 'manage') {
         $slug = substr($base, strlen('board-'));
-        $href = fn(int $index): string => boardUrl($slug, $index);
+        $boardQuery = $extraQuery !== '' ? '?' . $extraQuery : '';
+        $href = fn(int $index): string => boardUrl($slug, $index) . $boardQuery;
     } else {
         $href = fn(int $index): string => siteUrl($config['tenmafile']) . '?mode=manage&page=' . $index . $query;
     }

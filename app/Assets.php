@@ -16,6 +16,7 @@ function handleAssetRequest(array $config): void {
         'admin-icon' => 'image/gif',
         'thread-lock' => 'image/gif',
         'thread-pin' => 'image/gif',
+        'thread-archive' => 'image/gif',
     ];
     if (!isset($contentTypes[$asset])) {
         http_response_code(404);
@@ -35,9 +36,10 @@ function handleAssetRequest(array $config): void {
         default:
             $icons = threadActionIcons();
             $iconName = [
-                'admin-icon'  => 'admin.gif',
-                'thread-lock' => 'thread-lock.gif',
-                'thread-pin'  => 'thread-pin.gif',
+                'admin-icon'    => 'admin.gif',
+                'thread-lock'   => 'thread-lock.gif',
+                'thread-pin'    => 'thread-pin.gif',
+                'thread-archive' => 'thread-archive.gif',
             ][$asset];
             $content = $icons[$iconName];
             break;
@@ -200,6 +202,11 @@ function generateStyles(array $config): string {
     .page-heading p, .board-page-heading p { font-size: .92rem; line-height: 1.4; }
     .home-admin-clear { clear: both; }
     .home-admin-link { text-align: end; }
+    .board-thread-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 8px 0; }
+    .board-thread-search { display: flex; align-items: center; gap: 4px; }
+    .board-thread-search input { width: 170px; max-width: 48vw; padding: 2px 4px; border: 1px solid var(--border-color); font: inherit; }
+    .board-archive-link { white-space: nowrap; }
+    .board-search-empty { margin: 10px 0; color: var(--muted-text-color); text-align: center; }
     .index-stats { display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px; padding: 10px; }
     .home-activity-hero { margin: 12px 0 1em; }
     .home-activity-hero .home-waifu, .home-activity-hero .index-boards-activity { margin: 0; }
@@ -299,6 +306,19 @@ function generateStyles(array $config): string {
     .index-board-link { display: block; margin: 2px 0; line-height: 1.35; text-decoration: none; }
     .index-board-general { font-weight: bold; }
     .index-board-slug { color: var(--muted-text-color); }
+    .archive-table-wrap { width: 100%; overflow-x: auto; }
+    .archive-thread-table { width: 100%; table-layout: fixed; border-spacing: 2px 1px; font-size: .95rem; }
+    .archive-thread-table th { padding: 3px 5px; border: 1px solid var(--report-card-border); background: var(--form-side-color); color: var(--text-color); text-align: center; }
+    .archive-thread-table th.archive-thread-number,
+    .archive-thread-table td.archive-thread-number { width: 74px; white-space: nowrap; text-align: left; }
+    .archive-thread-table th.archive-thread-view,
+    .archive-thread-table td.archive-thread-view { width: 48px; white-space: nowrap; text-align: center; }
+    .archive-thread-table td { padding: 3px 5px; color: var(--text-color); }
+    .archive-thread-table tbody tr:nth-child(odd) { background: var(--background-color); }
+    .archive-thread-table tbody tr:nth-child(even) { background: var(--post-background); }
+    .archive-thread-excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .archive-thread-title { color: var(--post-subject-color); font-weight: bold; }
+    .archive-thread-empty { color: var(--muted-text-color); text-align: center; }
     @media (max-width: 900px) {
         .index-boards { grid-template-columns: 1fr; gap: 18px; }
     }

@@ -35,6 +35,8 @@ function getPDO(array $config): PDO {
         filesize    INTEGER NOT NULL DEFAULT 0,
         locked      INTEGER NOT NULL DEFAULT 0,
         pinned      INTEGER NOT NULL DEFAULT 0,
+        archived    INTEGER NOT NULL DEFAULT 0,
+        archived_at INTEGER NOT NULL DEFAULT 0,
         author_admin INTEGER NOT NULL DEFAULT 0,
         board       TEXT    NOT NULL DEFAULT 'hc',
         approved    INTEGER NOT NULL DEFAULT 1
@@ -45,6 +47,8 @@ function getPDO(array $config): PDO {
     foreach ([
         'locked'       => 'ALTER TABLE posts ADD COLUMN locked INTEGER NOT NULL DEFAULT 0',
         'pinned'       => 'ALTER TABLE posts ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
+        'archived'     => 'ALTER TABLE posts ADD COLUMN archived INTEGER NOT NULL DEFAULT 0',
+        'archived_at'  => 'ALTER TABLE posts ADD COLUMN archived_at INTEGER NOT NULL DEFAULT 0',
         'author_admin' => 'ALTER TABLE posts ADD COLUMN author_admin INTEGER NOT NULL DEFAULT 0',
         'board'        => "ALTER TABLE posts ADD COLUMN board TEXT NOT NULL DEFAULT 'hc'",
         'approved'     => 'ALTER TABLE posts ADD COLUMN approved INTEGER NOT NULL DEFAULT 1',
@@ -59,6 +63,7 @@ function getPDO(array $config): PDO {
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_posts_visible ON posts(deleted, parent, now)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_posts_board_parent ON posts(board, parent)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_posts_moderation ON posts(approved, deleted, num)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_posts_archive ON posts(board, archived, archived_at, parent)');
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS bans (
         hash       TEXT    PRIMARY KEY,
@@ -204,6 +209,7 @@ function threadActionIcons(): array {
         'admin.gif'       => 'R0lGODlhEAAQAJECAAAAAPAAAP///wAAACH5BAEAAAIALAAAAAAQABAAAAIvlI+pq+D9DAgUoFkPDlbs7lFZKIJOJJ3MyraoB14jFpOcVMpzrnF3OKlZYsMWowAAOw==',
         'thread-lock.gif' => 'R0lGODlhEAAQANUhAKGhoWqp6Qh1uYWs5hZl0Jq56HSk42Oc4TCG1lOW3UGO2aqqqoO16cHS6t7e3tDb6sXFxezs7Le3twxyvhBuxRVpzBpnzLm5uQlzusrY6rjM6RJqyA1wwKrC6Obm5tvg6sHBwQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAACEALAAAAAAQABAAAAZywJBwSCwaAcikcQiIQJ4XCWDZdCSRl2kRYCUCpMcuE0wkLDwLC4FgWYAWlXLk88g0GppOgUEpPwoDAwYHCQoIDBN+gIKEhgwYZRmLg4UIAQJlDZONlphDBJqBlIaXRBUMAamqqp5CGxQcExgCtLWtS7hBADs=',
         'thread-pin.gif'  => 'R0lGODlhEAAQAOZhADNVoDhbplWQ1jt4yDJvwZW036fE6KPC50JkrFuT1StKl2if3VuR1Ehxtxw2h0mCzVeR1iBBkzBUoW+e2tzc3CVGlXR0dCpVpqG+5DRxxSVXqyI+jS5Qnpq75WJvl16T1FuU13un3IaGhjhzxHFxcZKw3FV+wGxsbGx5n6ioqJ+fny9Pm9TU1FuP05G25TFSnS5Pm4Sx5C5qv6/J7F6X2SxJlo+Pjz98yoOn2VyW2ZW136fE6Udts7LN7kVrsYSt30lrsHim3Gyc2VN6vEOAzIWv4UNorz1qs5SUlDNvwXyq4aTC52ae3Zy44T15x0tyt0RstE6J0Hd3d8jIyDhkr1R9wEtsr6LB50uFzkBkrlKN04uy4mGV1Hir4oKCgo+46BkyhAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAEAAGEALAAAAAAQABAAAAeFgGGCg4RVJoSIhA1XM0OJiVBdXwZPj4Q8C0wxGD6WYUY6RTQ5Sk1ZhAGpCAVbIBACAhNAg1YlO0sHPwlaRwC+gy84QT0dIR9RVDCPEk4MLlxYRAqeHCMPQjcDNZ4oKwQDLUkblioUHhUyGReWNixIghEaDo9eUyKEYI8WKVKehCQn/BEKBAA7',
+        'thread-archive.gif' => 'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAMAAAAoLQ9TAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAADGUExURQAAAE+LxkGAuiNvrS1dpbzP6bzP6L7Q6b3P6b3Q6bXK6cDR6kCDwTh6tDx+uTh5tDV9vjF5t5q75nml4nil4n2o5Hyn5Hmm43ym40V0uTJfp3Wh3nel43un43Wj32+f3Hej4Xum43qm4z+CwD6Bvzd9vDh+vTR9ujBxsythqC10sS53tTF6uDh9uzt/vDp9uzh7t3ek4Xil4XWj4SVTm0BvtThlrXWi4HSj4Xak4jd9uTN7uCt0sihysid0tC9ysi9coStVnY144yIAAAABdFJOUwBA5thmAAAAAWJLR0QAiAUdSAAAAAlwSFlzAAAD2AAAA9gBbkdjNQAAAAd0SU1FB+oMGxUpAolGMIcAAAAldEVYdGRhdGU6Y3JlYXRlADIwMjYtMTItMjdUMjE6NDE6MDArMDA6MDAlmGzjAAAAJXRFWHRkYXRlOm1vZGlmeQAyMDI2LTEyLTI3VDIxOjQxOjAwKzAwOjAwVMXUXwAAACh0RVh0ZGF0ZTp0aW1lc3RhbXAAMjAyNi0xMi0yN1QyMTo0MTowMiswMDowMJRP5KkAAAGMaVRYdFhNTDpjb20uYWRvYmUueG1wAAAAAAA8P3hwYWNrZXQgYmVnaW49J++7vycgaWQ9J1c1TTBNcENlaGlIenJlU3pOVGN6a2M5ZCc/Pgo8eDp4bXBtZXRhIHhtbG5zOng9J2Fkb2JlOm5zOm1ldGEvJyB4OnhtcHRrPSdJbWFnZTo6RXhpZlRvb2wgMTIuOTgnPgo8cmRmOlJERiB4bWxuczpyZGY9J2h0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMnPgoKIDxyZGY6RGVzY3JpcHRpb24gcmRmOmFib3V0PScnCiAgeG1sbnM6cGRmPSdodHRwOi8vbnMuYWRvYmUuY29tL3BkZi8xLjMvJz4KICA8cGRmOlByb2R1Y2VyPk9ubGluZS1Db252ZXJ0PC9wZGY6UHJvZHVjZXI+CiA8L3JkZjpEZXNjcmlwdGlvbj4KPC9yZGY6UkRGPgo8L3g6eG1wbWV0YT4KPD94cGFja2V0IGVuZD0ncic/PrmhSzAAAACUSURBVBjTY2DABIyMjEwgwMzMzALms7Kxs3NwcrCysnJxg0QYuYFKeHj5+AUEWWACQkJCwiKiYuJIAhKSUtIycAEeWVk5eQVFJVm4gDKPiqqauoYmRICJWwgOoAJAW7S0dXT19A1gAkA5cUNDI2MThICoqZmimBhMAGiLrKG5iIUlXMDK2sbWzt7BESLAzIIMMP0OAAYeDd6PXb4rAAAAAElFTkSuQmCC',
     ];
 
     $decodedIcons = [];
@@ -290,6 +296,18 @@ function setThreadFlag(array $config, int $num, string $flag, bool $enabled): vo
     }
     getPDO($config)->prepare("UPDATE posts SET $flag = :enabled WHERE num = :num AND parent = 0")
         ->execute(['enabled' => $enabled ? 1 : 0, 'num' => $num]);
+}
+
+/**
+ * Archiva un hilo aprobado y activo, cerrándolo para nuevas respuestas.
+ */
+function archiveThread(array $config, int $num, int $archivedAt): bool {
+    $stmt = getPDO($config)->prepare(
+        'UPDATE posts SET archived = 1, archived_at = :archived_at, locked = 1
+         WHERE num = :num AND parent = 0 AND approved = 1 AND deleted = 0 AND archived = 0'
+    );
+    $stmt->execute(['archived_at' => $archivedAt, 'num' => $num]);
+    return $stmt->rowCount() === 1;
 }
 
 /**
@@ -397,22 +415,41 @@ function deleteThreadCompletely(array $config, int $threadnum): void {
 }
 
 /**
- * Elimina hilos antiguos cuando se supera el límite de páginas permitido.
+ * Mantiene el límite de hilos activos y archivados en cada tablón.
  */
-function pruneOldThreads(array $config): void {
-    $limit   = $config['postsperpage'] * $config['maxpages'];
-    $posts   = readPublicPosts($config);
+function enforceThreadLimits(array $config): void {
+    $activeLimit  = (int)$config['postsperpage'] * (int)$config['maxpages'];
+    $archiveLimit = 50;
+    $posts        = readPublicPosts($config);
 
-    foreach (boardDefinitions($config) as $slug => $board) {
+    foreach (boardDefinitions($config) as $slug => $_board) {
         $boardPosts = array_values(array_filter(
             $posts,
-            fn(array $post): bool => (string)($post['board'] ?? 'hc') === $slug
+            static fn(array $post): bool => (string)($post['board'] ?? 'hc') === $slug
         ));
-        $threads = getThreads($boardPosts);
+        $activeThreads = array_values(array_filter(
+            getThreads($boardPosts),
+            static fn(array $thread): bool => empty($thread['op']['archived'])
+        ));
 
-        while (count($threads) > $limit) {
-            $last = array_pop($threads);
-            deleteThreadCompletely($config, (int)$last['op']['num']);
+        while (count($activeThreads) > $activeLimit) {
+            $leastActive = array_pop($activeThreads);
+            if ($leastActive !== null) {
+                archiveThread($config, (int)$leastActive['op']['num'], time());
+            }
+        }
+
+        $stmt = getPDO($config)->prepare(
+            'SELECT num FROM posts
+             WHERE board = :board AND parent = 0 AND approved = 1 AND deleted = 0 AND archived = 1
+             ORDER BY archived_at ASC, num ASC'
+        );
+        $stmt->execute(['board' => $slug]);
+        $archivedThreadNums = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+
+        while (count($archivedThreadNums) > $archiveLimit) {
+            $oldestArchived = array_shift($archivedThreadNums);
+            deleteThreadCompletely($config, $oldestArchived);
         }
     }
 }

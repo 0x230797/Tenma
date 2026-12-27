@@ -139,7 +139,7 @@ HTACCESS;
 
     return [
         $config['uploadfolder'] . '.htaccess' => <<<HTACCESS
-# Tenma-htaccess-version: 11
+# Tenma-htaccess-version: 13
 Options -ExecCGI -Indexes -Includes
 RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
 AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
@@ -159,13 +159,13 @@ AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .as
 HTACCESS,
 
         $config['databasefolder'] . '.htaccess' => <<<HTACCESS
-# Tenma-htaccess-version: 11
+# Tenma-htaccess-version: 13
 Options -Indexes
 {$denyAuthz}
 HTACCESS,
 
         '.htaccess' => <<<HTACCESS
-# Tenma-htaccess-version: 11
+# Tenma-htaccess-version: 13
 Options -Indexes
 
 <IfModule mod_rewrite.c>
@@ -180,6 +180,7 @@ Options -Indexes
     RewriteRule ^help/?$ index.php?view=help [L,QSA]
     RewriteRule ^overboard/pagina/([0-9]+)/?$ index.php?view=overboard&p=$1 [L,QSA]
     RewriteRule ^overboard(?:/page/([0-9]+))?/?$ index.php?view=overboard&p=$1 [L,QSA]
+    RewriteRule ^([a-z0-9]+)/archivados/?$ index.php?view=archive&board=$1 [L,QSA]
     RewriteRule ^([a-z0-9]+)/pagina/([0-9]+)/?$ index.php?view=board&board=$1&p=$2 [L,QSA]
     RewriteRule ^([a-z0-9]+)/page/([0-9]+)/?$ index.php?view=board&board=$1&p=$2 [L,QSA]
     RewriteRule ^hilo/([0-9]+)/?$ index.php?view=thread&num=$1 [L,QSA]
@@ -228,7 +229,7 @@ function syncHtaccessFiles(array $config): void {
         $needsWrite = !is_file($path);
         if (!$needsWrite) {
             $existing = (string)@file_get_contents($path);
-            $needsWrite = strpos($existing, 'Tenma-htaccess-version: 11') === false;
+            $needsWrite = strpos($existing, 'Tenma-htaccess-version: 13') === false;
         }
         if ($needsWrite) {
             writeFileAtomic($path, $content);
@@ -303,6 +304,12 @@ function pageUrl(string $view, array $parameters = []): string {
         $page = max(0, (int)($parameters['p'] ?? 0));
         return siteUrl('overboard/' . ($page > 0 ? 'pagina/' . $page . '/' : ''));
     }
+    if ($view === 'archive') {
+        $slug = (string)($parameters['board'] ?? '');
+        if (preg_match('/\A[a-z0-9]+\z/', $slug) === 1) {
+            return siteUrl($slug . '/archivados/');
+        }
+    }
     if ($view === 'board') {
         $slug = (string)($parameters['board'] ?? '');
         if (preg_match('/\A[a-z0-9]+\z/', $slug) === 1) {
@@ -365,6 +372,10 @@ function boardFlagHtml(array $board): string {
  */
 function boardUrl(string $slug, int $page = 0): string {
     return pageUrl('board', ['board' => $slug, 'p' => $page]);
+}
+
+function archiveUrl(string $slug): string {
+    return pageUrl('archive', ['board' => $slug]);
 }
 
 /**

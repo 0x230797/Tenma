@@ -456,7 +456,7 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
             if ($action === 'approve_post') {
                 approvePost($config, (int)$postValue);
                 if ((int)$pendingPost['parent'] === 0) {
-                    pruneOldThreads($config);
+                    enforceThreadLimits($config);
                 }
             } elseif ((int)$pendingPost['parent'] === 0) {
                 deleteThreadCompletely($config, (int)$postValue);
@@ -481,6 +481,25 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
 
             $flag = $action === 'toggle_thread_lock' ? 'locked' : 'pinned';
             setThreadFlag($config, $threadNum, $flag, empty($threadPost[$flag]));
+        }
+
+        if (isset($_POST['archive_thread'])) {
+            $threadValue = $_POST['archive_thread'];
+            if (!is_string($threadValue) || !ctype_digit($threadValue) || (int)$threadValue <= 0) {
+                showError($config, 'El hilo seleccionado no es válido.');
+            }
+
+            $threadNum = (int)$threadValue;
+            $threadPost = getPostByNum($config, $threadNum);
+            if ($threadPost === null || (int)$threadPost['parent'] !== 0
+                || (int)$threadPost['deleted'] !== 0 || (int)($threadPost['approved'] ?? 1) !== 1
+                || !empty($threadPost['archived'])) {
+                showError($config, 'El hilo seleccionado no existe o ya está archivado.');
+            }
+            if (!archiveThread($config, $threadNum, time())) {
+                showError($config, 'El hilo ya no está disponible para archivar.');
+            }
+            enforceThreadLimits($config);
         }
 
         if (isset($_POST['delete'])) {
@@ -1046,15 +1065,22 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
 <button type="submit" name="ban" value="' . e($hash . '|' . $num) . '">Banear IP</button>';
 
             if ((int)$post['parent'] === 0 && (int)$post['deleted'] === 0) {
-                $locked = !empty($post['locked']);
-                $pinned = !empty($post['pinned']);
+                if (!empty($post['archived'])) {
+                    $content .= '<i>Archivado</i>';
+                } else {
+                    $locked = !empty($post['locked']);
+                    $pinned = !empty($post['pinned']);
 
-                $content .= '<button class="thread-admin-action" type="submit" name="toggle_thread_lock" value="' . $num
-                    . '" aria-label="' . ($locked ? 'Desbloquear hilo' : 'Bloquear hilo') . '" title="'
-                    . ($locked ? 'Desbloquear hilo' : 'Bloquear hilo') . '">' . ($locked ? 'Desbloquear' : 'Bloquear') . '</button>'
-                    . '<button class="thread-admin-action" type="submit" name="toggle_thread_pin" value="' . $num
-                    . '" aria-label="' . ($pinned ? 'Quitar fijado' : 'Fijar hilo') . '" title="'
-                    . ($pinned ? 'Quitar fijado' : 'Fijar hilo') . '">' . ($pinned ? 'Desfijar' : 'Fijar') . '</button>';
+                    $content .= '<button class="thread-admin-action" type="submit" name="toggle_thread_lock" value="' . $num
+                        . '" aria-label="' . ($locked ? 'Desbloquear hilo' : 'Bloquear hilo') . '" title="'
+                        . ($locked ? 'Desbloquear hilo' : 'Bloquear hilo') . '">' . ($locked ? 'Desbloquear' : 'Bloquear') . '</button>'
+                        . '<button class="thread-admin-action" type="submit" name="toggle_thread_pin" value="' . $num
+                        . '" aria-label="' . ($pinned ? 'Quitar fijado' : 'Fijar hilo') . '" title="'
+                        . ($pinned ? 'Quitar fijado' : 'Fijar hilo') . '">' . ($pinned ? 'Desfijar' : 'Fijar') . '</button>'
+                        . '<button class="thread-admin-action" type="submit" name="archive_thread" value="' . $num
+                        . '" data-confirm="¿Archivar este hilo? Se conservará para lectura, pero no admitirá respuestas. Si el archivo está lleno, se eliminará el archivado más antiguo.">'
+                        . 'Archivar</button>';
+                }
             }
 
             $content .= '</div></div><hr class="clear-posts"></div>';
@@ -1174,6 +1200,9 @@ function handlePublishRequest(array $config, string $hashedip, string $legacyhas
             : getPublicPostByNum($config, $parent);
         if ($parentThread === null || (int)$parentThread['parent'] !== 0 || (int)$parentThread['deleted'] !== 0) {
             showError($config, 'El hilo al que intentas responder no existe.', 404);
+        }
+        if (!empty($parentThread['archived'])) {
+            showError($config, 'Este hilo está archivado y no admite nuevas respuestas.', 403);
         }
         if (!empty($parentThread['locked'])) {
             showError($config, 'Este hilo está bloqueado y no admite nuevas respuestas.', 403);
@@ -1308,7 +1337,7 @@ function handlePublishRequest(array $config, string $hashedip, string $legacyhas
     }
 
     if ($parent === 0) {
-        pruneOldThreads($config);
+        enforceThreadLimits($config);
     }
 
     if ($approved === 0) {
@@ -1366,11 +1395,25 @@ function handlePageRequest(array $config): void {
             $posts,
             static fn(array $post): bool => (string)($post['board'] ?? 'hc') === $slug
         ));
-        $threads = array_slice(
+        $threads = array_values(array_filter(
             getThreads($boardPosts),
-            0,
-            (int)$config['postsperpage'] * (int)$config['maxpages']
-        );
+            static fn(array $thread): bool => empty($thread['op']['archived'])
+        ));
+        $threads = array_slice($threads, 0, (int)$config['postsperpage'] * (int)$config['maxpages']);
+        $searchQuery = trim(inputString($_GET, 'q'));
+        if (!mb_check_encoding($searchQuery, 'UTF-8')) {
+            showError($config, 'La búsqueda contiene caracteres no válidos.');
+        }
+        if ($searchQuery !== '') {
+            $threads = array_values(array_filter(
+                $threads,
+                static function (array $thread) use ($searchQuery): bool {
+                    $op = $thread['op'];
+                    $searchableText = (string)($op['subject'] ?? '') . "\n" . (string)($op['comment'] ?? '');
+                    return mb_stripos($searchableText, $searchQuery, 0, 'UTF-8') !== false;
+                }
+            ));
+        }
         $totalPages = max(1, (int)ceil(count($threads) / (int)$config['postsperpage']));
         $page = inputInt($_GET, 'p');
         if ($page >= $totalPages) {
@@ -1381,6 +1424,31 @@ function handlePageRequest(array $config): void {
 
         $pageThreads = array_slice($threads, $page * (int)$config['postsperpage'], (int)$config['postsperpage']);
         echo renderBoard($pageThreads, $page, $totalPages, $posts, $config, $slug);
+        return;
+    }
+
+    if ($view === 'archive') {
+        $slug = inputString($_GET, 'board');
+        if (!isset(boardDefinitions($config)[$slug])) {
+            http_response_code(404);
+            echo renderNotFound($config);
+            return;
+        }
+
+        $boardPosts = array_values(array_filter(
+            $posts,
+            static fn(array $post): bool => (string)($post['board'] ?? 'hc') === $slug
+        ));
+        $threads = array_values(array_filter(
+            getThreads($boardPosts),
+            static fn(array $thread): bool => !empty($thread['op']['archived'])
+        ));
+        usort($threads, static function (array $a, array $b): int {
+            $timeOrder = (int)$b['op']['archived_at'] <=> (int)$a['op']['archived_at'];
+            return $timeOrder !== 0 ? $timeOrder : (int)$b['op']['num'] <=> (int)$a['op']['num'];
+        });
+
+        echo renderArchivedThreads($threads, count($threads), $config, $slug);
         return;
     }
 
@@ -1404,7 +1472,11 @@ function handlePageRequest(array $config): void {
     }
 
     if ($view === 'overboard') {
-        $threads = array_slice(getThreads($posts), 0, 100);
+        $threads = array_values(array_filter(
+            getThreads($posts),
+            static fn(array $thread): bool => empty($thread['op']['archived'])
+        ));
+        $threads = array_slice($threads, 0, 100);
         $pages = array_chunk($threads, 10) ?: [[]];
         $page = inputInt($_GET, 'p');
         if ($page >= count($pages)) {
