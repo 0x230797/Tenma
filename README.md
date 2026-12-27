@@ -14,7 +14,10 @@ Tenma es un tablón anónimo de discusión inspirado en los *imageboards*. Guard
 - Separar hilos y respuestas por tablón: General, Videojuegos, Anime y manga, Meta / soporte y NSFW (+18). Las publicaciones existentes se conservan en General al actualizar.
 - Usar el tablón desde escritorio o móvil, ocultar publicaciones localmente en el navegador y eliminar las propias.
 - Reportar contenido desde el menú de una publicación.
-- Administrar reportes, publicaciones pendientes, baneos, avisos, hilos fijados o bloqueados y el estado general de las publicaciones.
+- Consultar un resumen de reportes nuevos, publicaciones pendientes, publicaciones visibles y baneos activos.
+- Filtrar reportes por estado, motivo y fecha; marcarlos como revisados, resolverlos o reabrirlos sin perder su historial.
+- Administrar baneos activos y vencidos, guardando el motivo y la fecha de creación junto con su expiración.
+- Eliminar varias publicaciones seleccionadas y saltar al hilo desde el reporte correspondiente.
 - Banear por el hash asociado a una publicación durante 1 hora, 1 día, 7 días, 30 días o permanentemente.
 - Servir las páginas, los estilos, JavaScript y los iconos directamente desde PHP.
 

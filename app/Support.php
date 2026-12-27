@@ -139,7 +139,6 @@ HTACCESS;
 
     return [
         $config['uploadfolder'] . '.htaccess' => <<<HTACCESS
-# Tenma - archivo generado automáticamente. No editar a mano.
 # Tenma-htaccess-version: 11
 Options -ExecCGI -Indexes -Includes
 RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
@@ -160,14 +159,12 @@ AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .as
 HTACCESS,
 
         $config['databasefolder'] . '.htaccess' => <<<HTACCESS
-# Tenma - archivo generado automáticamente. No editar a mano.
 # Tenma-htaccess-version: 11
 Options -Indexes
 {$denyAuthz}
 HTACCESS,
 
         '.htaccess' => <<<HTACCESS
-# Tenma - archivo generado automáticamente. No editar a mano.
 # Tenma-htaccess-version: 11
 Options -Indexes
 

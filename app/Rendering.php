@@ -190,10 +190,10 @@ function siteSidebarHtml(array $config): string {
         . boardSidebarHtml($config, $currentBoard) . '</nav>'
         . '<div class="site-sidebar-theme"><label for="site-theme-select">Estilo de color</label>'
         . '<select id="site-theme-select" data-theme-select>'
-        . '<option value="classic">Clásico</option>'
-        . '<option value="sakura">Sakura</option>'
-        . '<option value="ocean">Océano</option>'
-        . '<option value="midnight">Medianoche</option>'
+        . '<option value="Yotsuba">Yotsuba</option>'
+        . '<option value="YotsubaB">Yotsuba B</option>'        
+        . '<option value="Sakura">Sakura</option>'
+        . '<option value="Tomorrow">Tomorrow</option>'
         . '</select></div></aside>';
 }
 

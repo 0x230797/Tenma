@@ -1,4 +1,3 @@
-# Tenma - archivo generado automáticamente. No editar a mano.
 # Tenma-htaccess-version: 11
 Options -ExecCGI -Indexes -Includes
 RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml

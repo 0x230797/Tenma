@@ -328,7 +328,8 @@ function renderHome(array $allposts, array $config): string {
     $activity = '<section class="index-boards-activity content-card">
 <h3 class="content-card-title">Última actividad</h3>
 <ul>' . $activityItems . '</ul></section>';
-    $waifuImage = '<div class="home-waifu"><img src="' . e(siteUrl('imgs/waifu.webp')) . '" alt=""></div>';
+    $waifuImage = '<div class="home-waifu"><img src="' . e(siteUrl('imgs/waifu/girl.webp')) . '" alt=""></div>';
+    $homeActivityHero = '<div class="home-activity-hero">' . $waifuImage . $activity . '</div>';
 
     $boardGroups = [];
     foreach ($boards as $slug => $board) {
@@ -417,11 +418,21 @@ function renderHome(array $allposts, array $config): string {
 
     $content = '<header class="home-page-heading"><h1>' . e($title) . '</h1>' . e($subtitle) . '</header><hr>
 ' . $welcome . '
-' . $waifuImage . $activity . $boardsHtml . $gallery . $stats . '
+    ' . $homeActivityHero . $boardsHtml . $gallery . $stats . '
 <hr><div class="nav home-admin-link">[<a href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage">Admin</a>]</div>
 <div class="home-admin-clear"></div>';
 
     return renderPage($title, $content, $config, [], false);
+}
+
+function importantNoticeHeading(array $config): string {
+    $noticeRaw = getSiteSetting($config, 'notice_message');
+    if (getSiteSetting($config, 'notice_enabled') !== '1' || trim($noticeRaw) === '') {
+        return '';
+    }
+
+    $noticeRaw = str_replace(["\r\n", "\r"], "\n", trim($noticeRaw));
+    return '<h2 class="board-notice">' . e($noticeRaw) . '</h2>';
 }
 
 /**
@@ -446,12 +457,9 @@ function renderBoard(
     $pendingNotice = inputString($_GET, 'pendiente') === '1'
         ? '<div class="submission-pending" role="status">Tu publicación quedó pendiente de aprobación. Se mostrará cuando un administrador la apruebe.</div>'
         : '';
-    $noticeRaw = getSiteSetting($config, 'notice_message');
-
-    if (getSiteSetting($config, 'notice_enabled') === '1' && trim($noticeRaw) !== '') {
-        $noticeRaw = str_replace(["\r\n", "\r"], "\n", trim($noticeRaw));
-        $notice = '<hr><h2 class="board-notice">'
-            . e($noticeRaw) . '</h2><hr>';
+    $noticeHeading = importantNoticeHeading($config);
+    if ($noticeHeading !== '') {
+        $notice = '<hr>' . $noticeHeading . '<hr>';
     }
 
     $nameField = postNameField($config);
@@ -459,7 +467,6 @@ function renderBoard(
     $formHtml = '<div class="post-form-container">
 <h3 class="board-new-thread-heading">[<button class="post-form-toggle" type="button" aria-controls="new-thread-form" aria-expanded="false">Crear nueva publicación</button>]</h3>
 <div id="new-thread-form" hidden>
-<br>
 <form class="post-form" method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" enctype="multipart/form-data">
 <input type="hidden" name="board" value="' . e($boardSlug) . '">
 <table class="post-form-table">
@@ -497,7 +504,7 @@ function renderBoard(
     </tbody>
 </table>
 <p class="post-form-hint">Puedes leer las <a href="' . e(pageUrl('rules')) . '">reglas</a> y la <a href="' . e(pageUrl('help')) . '">ayuda de formato</a>.</p>
-</form><br></div></div>';
+</form></div></div>';
 
     $postHtml = '';
     foreach ($threads as $thread) {
@@ -582,7 +589,8 @@ function renderThread(array $thread, array $allposts, array $config): string {
     $nameField = postNameField($config);
 
     $replyForm = '<div class="post-form-container">
-<h3 class="reply-form-heading">Responder al hilo</h3>
+<h3 class="reply-form-heading">[<button class="post-form-toggle" type="button" aria-controls="reply-form" aria-expanded="false">Responder al hilo</button>]</h3>
+<div id="reply-form" hidden>
 <form class="post-form reply-form" method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" enctype="multipart/form-data">
 <input type="hidden" name="parent" value="' . $threadnum . '">
 <table class="post-form-table">
@@ -611,7 +619,7 @@ function renderThread(array $thread, array $allposts, array $config): string {
     </tbody>
 </table>
 <p class="post-form-hint">Puedes leer las <a href="' . e(pageUrl('rules')) . '">reglas</a> y la <a href="' . e(pageUrl('help')) . '">ayuda de formato</a>.</p>
-</form>
+</form></div>
 </div>';
 
     $replySection = !empty($op['locked'])
@@ -620,6 +628,10 @@ function renderThread(array $thread, array $allposts, array $config): string {
     $pendingNotice = inputString($_GET, 'pendiente') === '1'
         ? '<div class="submission-pending" role="status">Tu respuesta quedó pendiente de aprobación. Se mostrará cuando un administrador la apruebe.</div>'
         : '';
+    $noticeHeading = importantNoticeHeading($config);
+    $importantNotice = $noticeHeading !== ''
+        ? '<hr>' . $noticeHeading . '<hr>'
+        : '<hr>';
 
     $deleteForm = '<div class="delete"><button type="submit">Eliminar</button></div>';
     $postHtml .= '<hr class="clear-posts">';
@@ -627,7 +639,7 @@ function renderThread(array $thread, array $allposts, array $config): string {
     $adultContent = !empty($board['adult']);
     $content = ($adultContent ? adultContentWarning() : '')
         . '<div class="board-column"><header class="thread-page-heading"><h1>' . e($title) . '</h1></header>
-<hr>' . $pendingNotice . $replySection . '<hr>
+<hr>' . $pendingNotice . $replySection . $importantNotice . '
 <form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" data-confirm="¿Deseas eliminar las publicaciones seleccionadas?">'
         . '<input type="hidden" name="return_to" value="' . e(threadUrl($threadnum)) . '">'
         . $postHtml . $deleteForm . '</form></div>';
@@ -682,6 +694,8 @@ function paginationHtml(int $current, int $total, string $base, array $config, s
  */
 function renderOverboard(array $threads, int $pagenumber, int $totalpages, array $allposts, array $config): string {
     $title = ($config['title'] ?: 'Tenma') . ' - Overboard';
+    $noticeHeading = importantNoticeHeading($config);
+    $notice = $noticeHeading !== '' ? $noticeHeading . '<hr>' : '';
 
     $postHtml = '';
     foreach ($threads as $thread) {
@@ -706,7 +720,7 @@ function renderOverboard(array $threads, int $pagenumber, int $totalpages, array
 
     $pageHtml = paginationHtml($pagenumber, $totalpages, 'overboard', $config);
     $content = pageHeading('Overboard', 'Últimos 100 hilos de todos los tablones')
-        . '<div class="board-column">' . $postHtml . $pageHtml . '</div>';
+        . $notice . '<div class="board-column">' . $postHtml . $pageHtml . '</div>';
 
     return renderPage($title, $content, $config);
 }

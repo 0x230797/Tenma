@@ -260,7 +260,7 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
         $password = inputString($_POST, 'managepassword');
         $hash     = adminPasswordHash($config);
 
-        if (hash_equals(DEFAULT_ADMIN_PASSWORD_HASH, $hash)) {
+        if (!$config['allowdefaultadminpassword'] && hash_equals(DEFAULT_ADMIN_PASSWORD_HASH, $hash)) {
             showError($config, 'El acceso está bloqueado mientras siga configurada la contraseña de administrador de ejemplo.', 403);
         }
 
@@ -323,8 +323,22 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
         }
 
         $page = inputInt($_POST, 'page');
-        $tab  = inputString($_POST, 'tab', 'posts');
-        $tab  = in_array($tab, ['posts', 'pending', 'reports', 'bans', 'news', 'settings'], true) ? $tab : 'posts';
+        $tab  = inputString($_POST, 'tab', 'dashboard');
+        $tab  = in_array($tab, ['dashboard', 'posts', 'pending', 'reports', 'bans', 'news', 'settings'], true) ? $tab : 'dashboard';
+        $redirectFilters = '';
+        if ($tab === 'reports') {
+            foreach (['status', 'reason', 'from', 'to'] as $filterName) {
+                $filterValue = inputString($_GET, $filterName);
+                if ($filterValue !== '') {
+                    $redirectFilters .= '&' . $filterName . '=' . rawurlencode($filterValue);
+                }
+            }
+        } elseif ($tab === 'bans') {
+            $filterValue = inputString($_GET, 'ban_status');
+            if ($filterValue !== '') {
+                $redirectFilters .= '&ban_status=' . rawurlencode($filterValue);
+            }
+        }
 
         if (isset($_POST['logout'])) {
             // Invalida de inmediato todas las cookies de administrador emitidas.
@@ -477,6 +491,28 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
             deletePostCompletely($config, (int)$deleteValue);
         }
 
+        if (isset($_POST['delete_selected'])) {
+            $selectedPosts = $_POST['selected_posts'] ?? null;
+            if (!is_array($selectedPosts) || $selectedPosts === []) {
+                showError($config, 'Selecciona al menos una publicación para eliminar.');
+            }
+
+            $postNumbers = [];
+            foreach ($selectedPosts as $postNumber) {
+                if (!is_string($postNumber) || !ctype_digit($postNumber) || (int)$postNumber <= 0) {
+                    showError($config, 'La selección de publicaciones no es válida.');
+                }
+                $postNumbers[(int)$postNumber] = (int)$postNumber;
+            }
+
+            foreach ($postNumbers as $postNumber) {
+                $selectedPost = getPostByNum($config, $postNumber);
+                if ($selectedPost !== null && (int)$selectedPost['deleted'] === 0) {
+                    deletePostCompletely($config, $postNumber);
+                }
+            }
+        }
+
         if (isset($_POST['delete_ban'])) {
             $deleteBan = $_POST['delete_ban'];
             $parts = is_string($deleteBan) ? explode('|', $deleteBan, 2) : [];
@@ -497,17 +533,30 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
             $banValue = $_POST['ban'];
             $duration = $_POST['ban_duration'] ?? '';
             $hash = $banValue;
+            $banReasonKey = null;
 
             if (is_string($banValue) && strpos($banValue, '|') !== false) {
-                [$hash, $postValue] = explode('|', $banValue, 2);
+                $banParts = explode('|', $banValue);
+                if (count($banParts) < 2 || count($banParts) > 3) {
+                    showError($config, 'La publicación seleccionada para el baneo no es válida.');
+                }
+                $hash = $banParts[0];
+                $postValue = $banParts[1];
                 if (!ctype_digit($postValue) || (int)$postValue <= 0) {
                     showError($config, 'La publicación seleccionada para el baneo no es válida.');
+                }
+                $banReasonKey = $postValue;
+                if (isset($banParts[2])) {
+                    if (!ctype_digit($banParts[2]) || (int)$banParts[2] <= 0) {
+                        showError($config, 'El reporte seleccionado para el baneo no es válido.');
+                    }
+                    $banReasonKey = $banParts[2];
                 }
                 $banPost = getPostByNum($config, (int)$postValue);
                 if ($banPost === null || !hash_equals((string)$banPost['postiphash'], $hash)) {
                     showError($config, 'El hash del baneo no corresponde a la publicación.');
                 }
-                $duration = is_array($duration) ? ($duration[$postValue] ?? '') : '';
+                $duration = is_array($duration) ? ($duration[$banReasonKey] ?? '') : '';
             }
 
             if (!is_string($duration) || !isset($durationOptions[$duration])
@@ -515,7 +564,19 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
                 showError($config, 'La duración o el hash del baneo no son válidos.');
             }
 
-            addBan($config, $hash, $durationOptions[$duration] === 0 ? 0 : time() + $durationOptions[$duration]);
+            $banReason = $_POST['ban_reason'] ?? '';
+            if (is_array($banReason) && $banReasonKey !== null) {
+                $banReason = $banReason[$banReasonKey] ?? '';
+            }
+            if (!is_string($banReason) || mb_strlen(trim($banReason)) > 500) {
+                showError($config, 'El motivo del baneo no es válido o supera los 500 caracteres.');
+            }
+            addBan(
+                $config,
+                $hash,
+                $durationOptions[$duration] === 0 ? 0 : time() + $durationOptions[$duration],
+                trim($banReason)
+            );
         }
 
         if (isset($_POST['unban']) && $_POST['unban'] !== '') {
@@ -526,20 +587,81 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
             removeBan($config, $hash);
         }
 
-        if (isset($_POST['dismiss_report'])) {
-            $reportValue = $_POST['dismiss_report'];
+        if (isset($_POST['mark_report_reviewed']) || isset($_POST['resolve_report'])
+            || isset($_POST['reopen_report']) || isset($_POST['dismiss_report'])) {
+            if (isset($_POST['mark_report_reviewed'])) {
+                $action = 'reviewed';
+                $reportValue = $_POST['mark_report_reviewed'];
+            } elseif (isset($_POST['reopen_report'])) {
+                $action = 'open';
+                $reportValue = $_POST['reopen_report'];
+            } else {
+                $action = 'resolved';
+                $reportValue = $_POST['resolve_report'] ?? $_POST['dismiss_report'];
+            }
             if (!is_string($reportValue) || !ctype_digit($reportValue) || (int)$reportValue <= 0) {
                 showError($config, 'El reporte seleccionado no es válido.');
             }
-            deleteReport($config, (int)$reportValue);
+            updateReportsStatus($config, [(int)$reportValue], $action);
         }
-        header('Location: ' . siteUrl($config['tenmafile']) . '?mode=manage&tab=' . rawurlencode($tab) . '&page=' . $page, true, 303);
+
+        if (isset($_POST['apply_bulk_reports'])) {
+            $bulkAction = $_POST['bulk_action'] ?? '';
+            $reportIds = $_POST['report_ids'] ?? null;
+            if (!is_string($bulkAction) || !in_array($bulkAction, ['reviewed', 'resolved', 'open'], true)
+                || !is_array($reportIds) || $reportIds === []) {
+                showError($config, 'Selecciona reportes y una acción válida.');
+            }
+
+            $validReportIds = [];
+            foreach ($reportIds as $reportId) {
+                if (!is_string($reportId) || !ctype_digit($reportId) || (int)$reportId <= 0) {
+                    showError($config, 'La selección de reportes no es válida.');
+                }
+                $validReportIds[(int)$reportId] = (int)$reportId;
+            }
+            updateReportsStatus($config, array_values($validReportIds), $bulkAction);
+        }
+        header('Location: ' . siteUrl($config['tenmafile']) . '?mode=manage&tab=' . rawurlencode($tab)
+            . '&page=' . $page . $redirectFilters, true, 303);
         exit;
     }
 
     // ---- Panel (GET) ----
-    $tab = inputString($_GET, 'tab', 'posts');
-    $tab = in_array($tab, ['posts', 'pending', 'reports', 'bans', 'news', 'settings'], true) ? $tab : 'posts';
+    $tab = inputString($_GET, 'tab', 'dashboard');
+    $tab = in_array($tab, ['dashboard', 'posts', 'pending', 'reports', 'bans', 'news', 'settings'], true) ? $tab : 'dashboard';
+
+    $reportStatus = inputString($_GET, 'status', 'open');
+    if (!in_array($reportStatus, ['all', 'open', 'reviewed', 'resolved'], true)) {
+        showError($config, 'El filtro de reportes no es válido.');
+    }
+    $reportReason = trim(inputString($_GET, 'reason'));
+    if (mb_strlen($reportReason) > 120) {
+        showError($config, 'El filtro de motivo supera los 120 caracteres.');
+    }
+    $reportFromDate = inputString($_GET, 'from');
+    $reportToDate = inputString($_GET, 'to');
+    foreach ([$reportFromDate, $reportToDate] as $reportDate) {
+        if ($reportDate !== '' && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $reportDate) !== 1) {
+            showError($config, 'Una fecha del filtro no es válida.');
+        }
+        if ($reportDate !== '' && !checkdate((int)substr($reportDate, 5, 2), (int)substr($reportDate, 8, 2), (int)substr($reportDate, 0, 4))) {
+            showError($config, 'Una fecha del filtro no es válida.');
+        }
+    }
+    $reportFrom = $reportFromDate !== '' ? strtotime($reportFromDate . ' 00:00:00') : null;
+    $reportUntil = $reportToDate !== '' ? strtotime($reportToDate . ' +1 day') : null;
+    if (($reportFromDate !== '' && $reportFrom === false) || ($reportToDate !== '' && $reportUntil === false)) {
+        showError($config, 'Una fecha del filtro no se pudo interpretar.');
+    }
+    if ($reportFrom !== null && $reportUntil !== null && $reportFrom >= $reportUntil) {
+        showError($config, 'El rango de fechas de reportes no es válido.');
+    }
+
+    $banStatus = inputString($_GET, 'ban_status', 'active');
+    if (!in_array($banStatus, ['all', 'active', 'expired'], true)) {
+        showError($config, 'El filtro de baneos no es válido.');
+    }
 
 
     $allPosts   = array_reverse(readPosts($config));
@@ -576,15 +698,26 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
         $content .= '<p class="admin-warning">El hash de la contraseña de administrador usa un algoritmo obsoleto; genera uno nuevo.</p>';
     }
 
-    $reports = getReports($config);
-    $bans    = getBans($config);
+    $reportCounts = getReportStatusCounts($config);
+    $reports = $tab === 'reports'
+        ? getReports($config, $reportStatus, $reportReason, $reportFrom, $reportUntil)
+        : [];
+    $allBans = getBans($config);
+    $activeBanCount = count(array_filter($allBans, static fn(array $ban): bool =>
+        (int)$ban['expires_at'] === 0 || (int)$ban['expires_at'] > time()
+    ));
+    $bans = $tab === 'bans' ? getBans($config, $banStatus) : $allBans;
+    $visiblePostCount = count(array_filter($publishedPosts, static fn(array $post): bool =>
+        (int)$post['deleted'] === 0
+    ));
 
     $content .= '<nav class="admin-tab-nav admin-button-group" aria-label="Secciones de administración">';
     foreach ([
+        'dashboard' => 'Resumen',
         'posts'    => 'Publicaciones',
         'pending'  => 'Pendientes (' . count($pendingPosts) . ')',
-        'reports'  => 'Reportes',
-        'bans'     => 'Baneos',
+        'reports'  => 'Reportes (' . $reportCounts['open'] . ')',
+        'bans'     => 'Baneos (' . $activeBanCount . ')',
         'news'     => 'Blog / Noticias',
         'settings' => 'Ajustes',
     ] as $tabValue => $tabLabel) {
@@ -601,6 +734,24 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
 </nav>
 <hr>
 <main class="admin-content">';
+
+    if ($tab === 'dashboard') {
+        $content .= '<section class="admin-section"><h2 class="admin-section-title">Resumen de moderación</h2>
+<div class="report-grid">
+<a class="report-card admin-summary-card" href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=reports&amp;status=open">
+<div class="rc-num">Reportes nuevos</div><div class="rc-reason">' . $reportCounts['open'] . '</div></a>
+<a class="report-card admin-summary-card" href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=pending">
+<div class="rc-num">Publicaciones pendientes</div><div class="rc-reason">' . count($pendingPosts) . '</div></a>
+<a class="report-card admin-summary-card" href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=bans&amp;ban_status=active">
+<div class="rc-num">Baneos activos</div><div class="rc-reason">' . $activeBanCount . '</div></a>
+<a class="report-card admin-summary-card" href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=posts">
+<div class="rc-num">Publicaciones visibles</div><div class="rc-reason">' . $visiblePostCount . '</div></a>
+</div>
+<div class="admin-button-group">
+<a href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=reports&amp;status=open">Revisar reportes</a>
+<a href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=pending">Revisar pendientes</a>
+</div></section>';
+    }
 
     if ($tab === 'settings') {
         $noticeMessage = e(getSiteSetting($config, 'notice_message'));
@@ -704,44 +855,81 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
     }
 
     if ($tab === 'reports') {
-        $content .= '<section class="admin-section"><h2 class="admin-section-title">Reportes (' . count($reports) . ')</h2>';
+        $content .= '<section class="admin-section"><h2 class="admin-section-title">Reportes (' . count($reports)
+            . ' de ' . array_sum($reportCounts) . ')</h2>
+<p class="admin-status">Nuevos: ' . $reportCounts['open'] . ' · Revisados: ' . $reportCounts['reviewed']
+            . ' · Resueltos: ' . $reportCounts['resolved'] . '</p>
+<form class="admin-report-filters" method="GET" action="' . e(siteUrl($config['tenmafile'])) . '">
+<input type="hidden" name="mode" value="manage"><input type="hidden" name="tab" value="reports">
+<label>Estado <select name="status">
+<option value="open"' . ($reportStatus === 'open' ? ' selected' : '') . '>Nuevos</option>
+<option value="reviewed"' . ($reportStatus === 'reviewed' ? ' selected' : '') . '>Revisados</option>
+<option value="resolved"' . ($reportStatus === 'resolved' ? ' selected' : '') . '>Resueltos</option>
+<option value="all"' . ($reportStatus === 'all' ? ' selected' : '') . '>Todos</option>
+</select></label>
+<label>Motivo <input type="search" name="reason" maxlength="120" value="' . e($reportReason) . '"></label>
+<label>Desde <input type="date" name="from" value="' . e($reportFromDate) . '"></label>
+<label>Hasta <input type="date" name="to" value="' . e($reportToDate) . '"></label>
+<button type="submit">Filtrar</button>
+<a href="' . e(siteUrl($config['tenmafile'])) . '?mode=manage&amp;tab=reports">Limpiar filtros</a>
+</form>';
 
         if ($reports !== []) {
-            $content .= '<div class="report-grid">';
-            foreach ($reports as $report) {
-                $reportNum = (int)$report['num'];
-                $reason    = e(mb_substr((string)$report['reason'], 0, 120));
-                $reportTime = e((string)$report['time']);
-                $reportedPost = $postsByNum[$reportNum] ?? null;
-                $reportedHash = is_array($reportedPost) ? (string)$reportedPost['postiphash'] : '';
-
-                $content .= '<form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '?mode=manage">
+            $reportsAction = siteUrl($config['tenmafile']) . '?mode=manage&tab=reports&status='
+                . rawurlencode($reportStatus) . '&reason=' . rawurlencode($reportReason)
+                . '&from=' . rawurlencode($reportFromDate) . '&to=' . rawurlencode($reportToDate);
+            $statusLabels = ['open' => 'Nuevo', 'reviewed' => 'Revisado', 'resolved' => 'Resuelto'];
+            $content .= '<form method="POST" action="' . e($reportsAction) . '">
 <input type="hidden" name="tab" value="reports">
 <input type="hidden" name="page" value="' . $pageNumber . '">
 <input type="hidden" name="csrf_token" value="' . e($csrfToken) . '">
-<div class="report-card reported-post">
-<div class="rc-num">Reporte de No.' . $reportNum . '</div>
+<div class="report-grid">';
+            foreach ($reports as $report) {
+                $reportId = (int)$report['id'];
+                $reportNum = (int)$report['num'];
+                $reason = e(mb_substr((string)$report['reason'], 0, 120));
+                $reportTime = e((string)$report['time']);
+                $reportState = (string)$report['status'];
+                $reportStatusLabel = $statusLabels[$reportState] ?? 'Nuevo';
+                $reportedPost = $postsByNum[$reportNum] ?? null;
+                $reportedHash = is_array($reportedPost) ? (string)$reportedPost['postiphash'] : '';
+
+                $content .= '<article class="report-card reported-post">
+<label><input type="checkbox" name="report_ids[]" value="' . $reportId . '"> Seleccionar</label>
+<div class="rc-num">Reporte de No.' . $reportNum . ' · ' . $reportStatusLabel . '</div>
 <div class="rc-reason">' . $reason . '</div>
 <div class="rc-time">' . $reportTime . '</div>
-<div class="rc-actions admin-button-group">
-  <button type="submit" name="dismiss_report" value="' . (int)$report['id'] . '">Descartar</button>
-  <button type="submit" name="delete" value="' . $reportNum . '">Eliminar</button>';
+<div class="rc-actions admin-button-group">';
 
-                if (preg_match('/\A[a-f0-9]{16}\z/i', $reportedHash) === 1) {
-                    $content .= '<label>Duración del baneo: <select name="ban_duration">
+                if ($reportState === 'open') {
+                    $content .= '<button type="submit" name="mark_report_reviewed" value="' . $reportId . '">Marcar revisado</button>';
+                }
+                if ($reportState !== 'resolved') {
+                    $content .= '<button type="submit" name="resolve_report" value="' . $reportId . '">Resolver</button>';
+                } else {
+                    $content .= '<button type="submit" name="reopen_report" value="' . $reportId . '">Reabrir</button>';
+                }
+                if ($reportedPost !== null && (int)$reportedPost['deleted'] === 0) {
+                    $content .= '<button type="submit" name="delete" value="' . $reportNum . '">Eliminar publicación</button>';
+                    $threadNum = (int)$reportedPost['parent'] > 0 ? (int)$reportedPost['parent'] : $reportNum;
+                    $content .= '<a href="' . e(threadUrl($threadNum) . '#p' . $reportNum) . '">Ver hilo</a>';
+                }
+
+                if (preg_match('/\A[a-f0-9]{16}\z/i', $reportedHash) === 1
+                    && $reportedPost !== null && (int)$reportedPost['deleted'] === 0) {
+                    $content .= '<label>Motivo del baneo <input type="text" maxlength="500" name="ban_reason['
+                        . $reportId . ']" value="' . e((string)$report['reason']) . '"></label>
+<label>Duración <select name="ban_duration[' . $reportId . ']">
 <option value="3600">1 hora</option>
 <option value="86400">1 día</option>
 <option value="604800">7 días</option>
 <option value="2592000">30 días</option>
 <option value="0">Permanente</option>
 </select></label>
-  <button type="submit" name="ban" value="' . e($reportedHash) . '">Banear IP</button>';
+<button type="submit" name="ban" value="' . e($reportedHash . '|' . $reportNum . '|' . $reportId) . '">Banear IP</button>';
                 }
 
-                $content .= '
-</div>
-<div class="reported-publication">';
-
+                $content .= '</div><div class="reported-publication">';
                 if ($reportedPost !== null) {
                     $content .= (int)$reportedPost['parent'] > 0
                         ? renderReply($reportedPost, $allPosts, false, $config, false, true)
@@ -749,22 +937,39 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
                 } else {
                     $content .= '<p class="error-message">La publicación reportada ya no está disponible.</p>';
                 }
-
-                $content .= '</div></div></form>';
+                $content .= '</div></article>';
             }
-            $content .= '</div>';
+            $content .= '</div>
+<div class="admin-button-group">
+<label>Acción para los seleccionados <select name="bulk_action">
+<option value="reviewed">Marcar revisados</option>
+<option value="resolved">Resolver</option>
+<option value="open">Reabrir</option>
+</select></label>
+<button type="submit" name="apply_bulk_reports" value="1">Aplicar a seleccionados</button>
+</div></form>';
         } else {
-            $content .= '<p class="admin-empty-state">No hay reportes pendientes.</p>';
+            $content .= '<p class="admin-empty-state">No se encontraron reportes con estos filtros.</p>';
         }
 
         $content .= '</section>';
     }
 
     if ($tab === 'bans') {
-        $content .= '<section class="admin-section"><h2 class="admin-section-title">Baneos (' . count($bans) . ')</h2>';
+        $content .= '<section class="admin-section"><h2 class="admin-section-title">Baneos (' . count($bans) . ')</h2>
+<form class="admin-report-filters" method="GET" action="' . e(siteUrl($config['tenmafile'])) . '">
+<input type="hidden" name="mode" value="manage"><input type="hidden" name="tab" value="bans">
+<label>Mostrar <select name="ban_status">
+<option value="active"' . ($banStatus === 'active' ? ' selected' : '') . '>Activos</option>
+<option value="expired"' . ($banStatus === 'expired' ? ' selected' : '') . '>Vencidos</option>
+<option value="all"' . ($banStatus === 'all' ? ' selected' : '') . '>Todos</option>
+</select></label>
+<button type="submit">Filtrar</button>
+</form>';
 
         if ($bans !== []) {
-            $content .= '<form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '?mode=manage">
+            $bansAction = siteUrl($config['tenmafile']) . '?mode=manage&tab=bans&ban_status=' . rawurlencode($banStatus);
+            $content .= '<form method="POST" action="' . e($bansAction) . '">
 <input type="hidden" name="tab" value="bans">
 <input type="hidden" name="page" value="' . $pageNumber . '">
 <input type="hidden" name="csrf_token" value="' . e($csrfToken) . '">
@@ -775,16 +980,20 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
                 $expiresAt = (int)$ban['expires_at'];
 
                 if ($expiresAt === 0) {
-                    $banStatus = 'Permanente';
+                    $banLabel = 'Permanente';
                 } elseif ($expiresAt <= time()) {
-                    $banStatus = 'Vencido el ' . date('Y-m-d H:i:s', $expiresAt);
+                    $banLabel = 'Vencido el ' . date('Y-m-d H:i:s', $expiresAt);
                 } else {
-                    $banStatus = 'Hasta el ' . date('Y-m-d H:i:s', $expiresAt);
+                    $banLabel = 'Hasta el ' . date('Y-m-d H:i:s', $expiresAt);
                 }
+                $createdAt = (int)$ban['created_at'];
 
                 $content .= '<div class="report-card">
 <div class="rc-num">Hash: ' . e($banHash) . '</div>
-<div class="rc-time">' . e($banStatus) . '</div>
+<div class="rc-time">' . e($banLabel) . '</div>
+<div class="rc-reason">Motivo: ' . e((string)$ban['reason'] !== '' ? (string)$ban['reason'] : 'No especificado') . '</div>'
+                    . ($createdAt > 0 ? '<div class="rc-time">Creado: ' . e(date('Y-m-d H:i:s', $createdAt)) . '</div>' : '')
+                    . '
 <div class="rc-actions admin-button-group"><button type="submit" name="unban" value="' . e($banHash) . '">Quitar baneo</button></div>
 </div>';
             }
@@ -803,6 +1012,7 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
 <input type="hidden" name="tab" value="posts">
 <input type="hidden" name="page" value="' . $pageNumber . '">
 <input type="hidden" name="csrf_token" value="' . e($csrfToken) . '">
+<div class="admin-button-group"><button type="submit" name="delete_selected" value="1" data-confirm="¿Eliminar todas las publicaciones seleccionadas?">Eliminar seleccionadas</button></div>
 <div class="admin-post-list">';
 
         foreach ($pagePosts as $post) {
@@ -821,10 +1031,12 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
             if ((int)$post['deleted'] > 0) {
                 $content .= '<i>Eliminado</i>';
             } else {
-                $content .= '<button type="submit" name="delete" value="' . $num . '">Eliminar</button>';
+                $content .= '<label><input type="checkbox" name="selected_posts[]" value="' . $num
+                    . '"> Seleccionar</label><button type="submit" name="delete" value="' . $num . '">Eliminar</button>';
             }
 
-            $content .= '<label>Duración del baneo: <select name="ban_duration[' . $num . ']">
+            $content .= '<label>Motivo del baneo: <input type="text" maxlength="500" name="ban_reason[' . $num . ']"></label>
+<label>Duración del baneo: <select name="ban_duration[' . $num . ']">
 <option value="3600">1 hora</option>
 <option value="86400">1 día</option>
 <option value="604800">7 días</option>
@@ -877,6 +1089,7 @@ function handleAdminRequest(array $config, string $hashedip, string $legacyhashe
                     . '<div class="admin-post-controls"><span class="admin-post-hash">ID: '
                     . e((string)$post['postiphash']) . '</span><div class="admin-post-actions admin-button-group">'
                     . '<button type="submit" name="delete" value="' . $num . '">Eliminar</button>'
+                    . '<label>Motivo del baneo: <input type="text" maxlength="500" name="ban_reason[' . $num . ']"></label>'
                     . '<label>Duración del baneo: <select name="ban_duration[' . $num . ']">
 <option value="3600">1 hora</option>
 <option value="86400">1 día</option>

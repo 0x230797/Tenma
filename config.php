@@ -50,6 +50,8 @@ $config = [
     // Cambia el usuario y reemplaza el hash por uno generado con password_hash(); no uses la contraseña en texto plano.
     'adminusername'      => 'admin',
     'adminpasswordhash'  => DEFAULT_ADMIN_PASSWORD_HASH,
+    // Cambia a true solo si necesitas iniciar sesión temporalmente con la contraseña de ejemplo.
+    'allowdefaultadminpassword' => true,
     'managecookie'       => 'tenma_manage',
     'adminsessionttl'    => 12 * 3600, // validez de la cookie de administración
 

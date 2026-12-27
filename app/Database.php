@@ -62,20 +62,53 @@ function getPDO(array $config): PDO {
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS bans (
         hash       TEXT    PRIMARY KEY,
-        expires_at INTEGER NOT NULL DEFAULT 0
+        expires_at INTEGER NOT NULL DEFAULT 0,
+        reason     TEXT    NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL DEFAULT 0
     )");
     $banColumns = $pdo->query('PRAGMA table_info(bans)')->fetchAll(PDO::FETCH_COLUMN, 1);
-    if (!in_array('expires_at', $banColumns, true)) {
-        $pdo->exec('ALTER TABLE bans ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0');
+    foreach ([
+        'expires_at' => 'ALTER TABLE bans ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0',
+        'reason'     => "ALTER TABLE bans ADD COLUMN reason TEXT NOT NULL DEFAULT ''",
+        'created_at' => 'ALTER TABLE bans ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0',
+    ] as $column => $migration) {
+        if (!in_array($column, $banColumns, true)) {
+            $pdo->exec($migration);
+        }
     }
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS reports (
-        id     INTEGER PRIMARY KEY AUTOINCREMENT,
-        num    INTEGER NOT NULL,
-        reason TEXT    NOT NULL DEFAULT '',
-        time   TEXT    NOT NULL
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        num        INTEGER NOT NULL,
+        reason     TEXT    NOT NULL DEFAULT '',
+        time       TEXT    NOT NULL,
+        status     TEXT    NOT NULL DEFAULT 'open',
+        created_at INTEGER NOT NULL DEFAULT 0
     )");
+    $reportColumns = $pdo->query('PRAGMA table_info(reports)')->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('status', $reportColumns, true)) {
+        $pdo->exec("ALTER TABLE reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
+    }
+    $migrateReportTimestamps = !in_array('created_at', $reportColumns, true);
+    if ($migrateReportTimestamps) {
+        $pdo->exec('ALTER TABLE reports ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0');
+        // Los reportes antiguos solo guardaban la fecha local con formato de texto.
+        $legacyReports = $pdo->query('SELECT id, time FROM reports WHERE created_at = 0')->fetchAll(PDO::FETCH_ASSOC);
+        $updateReportTime = $pdo->prepare('UPDATE reports SET created_at = :created_at WHERE id = :id');
+        foreach ($legacyReports as $legacyReport) {
+            if (preg_match('/\A(\d{2}\/\d{2}\/\d{2})\([^)]*\)(\d{2}:\d{2}:\d{2})\z/u', (string)$legacyReport['time'], $matches) === 1) {
+                $date = DateTimeImmutable::createFromFormat('!d/m/y H:i:s', $matches[1] . ' ' . $matches[2]);
+                if ($date !== false) {
+                    $updateReportTime->execute([
+                        'created_at' => $date->getTimestamp(),
+                        'id'         => (int)$legacyReport['id'],
+                    ]);
+                }
+            }
+        }
+    }
     $pdo->exec('CREATE INDEX IF NOT EXISTS idx_reports_num ON reports(num)');
+    $pdo->exec('CREATE INDEX IF NOT EXISTS idx_reports_status_created ON reports(status, created_at)');
 
     $pdo->exec("CREATE TABLE IF NOT EXISTS login_attempts (
         hash        TEXT    PRIMARY KEY,
@@ -412,18 +445,42 @@ function formatBanTimeRemaining(int $seconds): string {
 /**
  * Añade o actualiza un baneo. expiresAt = 0 representa un baneo permanente.
  */
-function addBan(array $config, string $hash, int $expiresAt = 0): void {
-    getPDO($config)->prepare('INSERT INTO bans (hash, expires_at) VALUES (:hash, :expires_at)
-        ON CONFLICT(hash) DO UPDATE SET expires_at = excluded.expires_at')
-        ->execute(['hash' => $hash, 'expires_at' => $expiresAt]);
+function addBan(array $config, string $hash, int $expiresAt = 0, string $reason = ''): void {
+    getPDO($config)->prepare('INSERT INTO bans (hash, expires_at, reason, created_at)
+        VALUES (:hash, :expires_at, :reason, :created_at)
+        ON CONFLICT(hash) DO UPDATE SET expires_at = excluded.expires_at,
+            reason = excluded.reason, created_at = excluded.created_at')
+        ->execute([
+            'hash'       => $hash,
+            'expires_at' => $expiresAt,
+            'reason'     => mb_substr(trim($reason), 0, 500),
+            'created_at' => time(),
+        ]);
 }
 
 /**
  * Devuelve todos los baneos registrados.
  */
-function getBans(array $config): array {
-    return getPDO($config)->query('SELECT hash, expires_at FROM bans ORDER BY expires_at DESC, hash ASC')
-        ->fetchAll(PDO::FETCH_ASSOC);
+function getBans(array $config, string $status = 'all'): array {
+    if (!in_array($status, ['all', 'active', 'expired'], true)) {
+        throw new InvalidArgumentException('El filtro de baneos no es válido.');
+    }
+
+    $query = 'SELECT hash, expires_at, reason, created_at FROM bans';
+    if ($status === 'active') {
+        $query .= ' WHERE expires_at = 0 OR expires_at > :now';
+    } elseif ($status === 'expired') {
+        $query .= ' WHERE expires_at > 0 AND expires_at <= :now';
+    }
+    $query .= ' ORDER BY expires_at DESC, hash ASC';
+
+    $stmt = getPDO($config)->prepare($query);
+    if ($status === 'all') {
+        $stmt->execute();
+    } else {
+        $stmt->execute(['now' => time()]);
+    }
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 function removeBan(array $config, string $hash): void {
@@ -434,12 +491,77 @@ function removeBan(array $config, string $hash): void {
  * Registra un reporte de moderación para una publicación concreta.
  */
 function insertReport(array $config, int $num, string $reason): void {
-    getPDO($config)->prepare('INSERT INTO reports (num, reason, time) VALUES (:num, :reason, :time)')
-        ->execute(['num' => $num, 'reason' => $reason, 'time' => spanishDate()]);
+    getPDO($config)->prepare('INSERT INTO reports (num, reason, time, status, created_at)
+        VALUES (:num, :reason, :time, \'open\', :created_at)')
+        ->execute([
+            'num'        => $num,
+            'reason'     => $reason,
+            'time'       => spanishDate(),
+            'created_at' => time(),
+        ]);
 }
 
-function getReports(array $config): array {
-    return getPDO($config)->query('SELECT * FROM reports ORDER BY id DESC')->fetchAll(PDO::FETCH_ASSOC);
+function getReports(array $config, string $status = 'open', string $reason = '', ?int $from = null, ?int $until = null): array {
+    if (!in_array($status, ['all', 'open', 'reviewed', 'resolved'], true)) {
+        throw new InvalidArgumentException('El filtro de reportes no es válido.');
+    }
+
+    $conditions = [];
+    $parameters = [];
+    if ($status !== 'all') {
+        $conditions[] = 'status = :status';
+        $parameters['status'] = $status;
+    }
+    if ($reason !== '') {
+        $conditions[] = "reason LIKE :reason ESCAPE '!'";
+        $parameters['reason'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $reason) . '%';
+    }
+    if ($from !== null) {
+        $conditions[] = 'created_at >= :from';
+        $parameters['from'] = $from;
+    }
+    if ($until !== null) {
+        $conditions[] = 'created_at < :until';
+        $parameters['until'] = $until;
+    }
+
+    $query = 'SELECT * FROM reports'
+        . ($conditions !== [] ? ' WHERE ' . implode(' AND ', $conditions) : '')
+        . ' ORDER BY created_at DESC, id DESC';
+    $stmt = getPDO($config)->prepare($query);
+    $stmt->execute($parameters);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function getReportStatusCounts(array $config): array {
+    $counts = ['open' => 0, 'reviewed' => 0, 'resolved' => 0];
+    $rows = getPDO($config)->query('SELECT status, COUNT(*) AS total FROM reports GROUP BY status')
+        ->fetchAll(PDO::FETCH_ASSOC);
+    foreach ($rows as $row) {
+        if (isset($counts[$row['status']])) {
+            $counts[$row['status']] = (int)$row['total'];
+        }
+    }
+    return $counts;
+}
+
+function updateReportsStatus(array $config, array $ids, string $status): void {
+    if (!in_array($status, ['open', 'reviewed', 'resolved'], true) || $ids === []) {
+        throw new InvalidArgumentException('La acción sobre los reportes no es válida.');
+    }
+
+    foreach (array_chunk(array_values($ids), 500) as $batch) {
+        $placeholders = [];
+        $parameters = ['status' => $status];
+        foreach ($batch as $index => $id) {
+            $placeholder = 'id' . $index;
+            $placeholders[] = ':' . $placeholder;
+            $parameters[$placeholder] = (int)$id;
+        }
+
+        getPDO($config)->prepare('UPDATE reports SET status = :status WHERE id IN ('
+            . implode(', ', $placeholders) . ')')->execute($parameters);
+    }
 }
 
 function deleteReport(array $config, int $id): void {
