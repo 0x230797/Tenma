@@ -341,6 +341,25 @@ function boardDefinitions(array $config): array {
     return $boards;
 }
 
+function boardFlagHtml(array $board): string {
+    $flag = $board['flag'] ?? null;
+    if ($flag === null || $flag === '') {
+        return '';
+    }
+    if (!is_string($flag) || preg_match('/\A[a-z]{2}\z/', $flag) !== 1) {
+        throw new RuntimeException('Código de bandera inválido en el tablón ' . (string)($board['slug'] ?? ''));
+    }
+
+    $flagPath = dirname(__DIR__) . DIRECTORY_SEPARATOR . 'imgs' . DIRECTORY_SEPARATOR
+        . 'flags' . DIRECTORY_SEPARATOR . $flag . '.svg';
+    if (!is_file($flagPath)) {
+        throw new RuntimeException('No se encontró el archivo de bandera para el tablón ' . (string)($board['slug'] ?? ''));
+    }
+
+    return '<img class="board-flag" src="' . e(siteUrl('imgs/flags/' . $flag . '.svg'))
+        . '" alt="" aria-hidden="true">';
+}
+
 /**
  * Construye la URL dinámica de un tablón.
  */
@@ -356,7 +375,7 @@ function boardSidebarHtml(array $config, string $currentSlug = ''): string {
     foreach (boardDefinitions($config) as $slug => $board) {
         $current = $slug === $currentSlug ? ' aria-current="page"' : '';
         $links .= '<a class="site-sidebar-board" href="' . e(boardUrl($slug)) . '"' . $current . '>'
-            . '<span>/' . e($slug) . '/ - ' . e((string)$board['name']) . '</span>'
+            . '<span>' . boardFlagHtml($board) . '/' . e($slug) . '/ - ' . e((string)$board['name']) . '</span>'
             . '<small>' . e((string)$board['description']) . '</small></a>';
     }
     return $links;

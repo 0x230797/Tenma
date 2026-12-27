@@ -149,6 +149,7 @@ function generateStyles(array $config): string {
     .site-sidebar-page { display: flex; align-items: center; gap: .45em; padding: 5px 0; color: var(--link-color); }
     .site-sidebar-icon { display: inline-flex; flex: 0 0 1.2em; width: 1.2em; height: 1.2em; align-items: center; justify-content: center; }
     .site-sidebar-icon svg { display: block; width: 100%; height: 100%; fill: var(--sidebar-icon-color); }
+    .board-flag { display: inline-block; width: 18px; height: 14px; margin-right: 5px; object-fit: cover; vertical-align: middle; }
     .site-sidebar-board { display: block; padding: 5px 0; color: var(--link-color); }
     .site-sidebar-board small { display: block; margin-top: 3px; color: var(--text-color); }
     .site-sidebar-board[aria-current="page"] { color: var(--link-hover-color); }

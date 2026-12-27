@@ -322,7 +322,7 @@ function renderHome(array $allposts, array $config): string {
         $category = (string)($board['category'] ?? 'OTROS');
         $generalClass = $slug === 'b' && $category === 'General' ? ' index-board-general' : '';
         $boardGroups[$category][] = '<a class="index-board-link' . $generalClass . '" href="' . e(boardUrl($slug)) . '">'
-            . e((string)$board['name']) . ' <span class="index-board-slug">/' . e($slug) . '/</span></a>';
+            . boardFlagHtml($board) . e((string)$board['name']) . ' <span class="index-board-slug">/' . e($slug) . '/</span></a>';
     }
 
     $generalBoardGroupsHtml = '';
@@ -331,7 +331,7 @@ function renderHome(array $allposts, array $config): string {
     foreach ($boardGroups as $category => $links) {
         $groupHtml = '<div class="index-board-group"><h4>' . e($category) . '</h4>'
             . implode('', $links) . '</div>';
-        if ($category === 'General') {
+        if ($category === 'General' || $category === 'Regional') {
             $generalBoardGroupsHtml .= $groupHtml;
         } elseif ($category === 'Cultura japonesa' || $category === 'Creativo') {
             $cultureCreativeBoardGroupsHtml .= $groupHtml;
