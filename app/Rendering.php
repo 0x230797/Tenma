@@ -217,8 +217,7 @@ function renderPage(
     string $content,
     array $config,
     array $nav = [],
-    bool $showSidebar = true,
-    bool $adultContent = false
+    bool $showSidebar = true
 ): string {
     sendSecurityHeaders($config);
 
@@ -248,9 +247,6 @@ function renderPage(
     $bodyClasses = [];
     if ($showSidebar) {
         $bodyClasses[] = 'has-sidebar';
-    }
-    if ($adultContent) {
-        $bodyClasses[] = 'adult-content';
     }
     $bodyClass = $bodyClasses !== [] ? ' class="' . e(implode(' ', $bodyClasses)) . '"' : '';
     $layoutOpen = $showSidebar

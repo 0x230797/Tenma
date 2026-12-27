@@ -1387,7 +1387,9 @@ function handlePageRequest(array $config): void {
     if ($view === 'thread') {
         $threadNum = inputInt($_GET, 'num');
         $threadPost = $threadNum > 0 ? getPublicPostByNum($config, $threadNum) : null;
-        if ($threadPost === null || (int)$threadPost['parent'] !== 0 || (int)$threadPost['deleted'] !== 0) {
+        $threadBoard = (string)($threadPost['board'] ?? 'hc');
+        if ($threadPost === null || (int)$threadPost['parent'] !== 0 || (int)$threadPost['deleted'] !== 0
+            || ($threadBoard !== 'hc' && !isset(boardDefinitions($config)[$threadBoard]))) {
             http_response_code(404);
             echo renderNotFound($config);
             return;

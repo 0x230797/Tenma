@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Documentación de Tenma: instalación, configuración, publicación y moderación.">
+  <title>Documentación de Tenma</title>
+  <style>
+    body { margin: 0; color: #222; font: 16px/1.6 Arial, sans-serif; }
+    a { color: #5b35a5; }
+    .layout { display: grid; grid-template-columns: 220px minmax(0, 850px); gap: 40px; max-width: 1160px; margin: 0 auto; padding: 24px; }
+    .sidebar { position: sticky; top: 24px; align-self: start; }
+    .brand { color: inherit; font-size: 1.25rem; font-weight: bold; text-decoration: none; }
+    .sidebar-subtitle { margin: 0; color: #666; font-size: .9rem; }
+    .sidebar nav { margin: 20px 0; }
+    .nav-label { margin: 14px 0 4px; color: #666; font-size: .85rem; font-weight: bold; }
+    .sidebar nav a { display: block; padding: 2px 0; text-decoration: none; }
+    .sidebar .readme-link { font-size: .9rem; }
+    main { min-width: 0; padding: 32px 0; }
+    h1, h2, h3 { line-height: 1.3; }
+    h1 { margin-top: 0; font-size: 2.4rem; }
+    h2 { margin-bottom: 12px; }
+    .lead { color: #555; font-size: 1.1rem; }
+    .doc-section { padding: 24px 0; border-bottom: 1px solid #ddd; }
+    .callout { padding: 12px 16px; border-left: 3px solid #c99a36; background: #fff8e8; }
+    code, pre { font-family: Consolas, "Courier New", monospace; }
+    code { padding: 2px 4px; background: #f2f2f2; overflow-wrap: anywhere; }
+    pre { overflow-x: auto; padding: 16px; background: #f5f5f5; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; vertical-align: top; }
+    .tag { display: inline-block; margin: 3px; padding: 2px 7px; background: #f2f2f2; }
+    .file-tree { white-space: pre-wrap; }
+    footer { padding-top: 16px; color: #666; }
+    @media (max-width: 760px) {
+      .layout { display: block; padding: 16px; }
+      .sidebar { position: static; padding-bottom: 16px; border-bottom: 1px solid #ddd; }
+      .sidebar nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+      .nav-label { grid-column: 1 / -1; }
+      main { padding-top: 24px; }
+      h1 { font-size: 2rem; }
+    }
+  </style>
+</head>
+<body id="top">
+  <div class="layout">
+    <aside class="sidebar" aria-label="Navegación de la documentación">
+      <a class="brand" href="#top">Tenma</a>
+      <p class="sidebar-subtitle">Documentación del proyecto</p>
+      <nav>
+        <p class="nav-label">Empezar</p>
+        <a href="#introduccion">Introducción</a>
+        <a href="#requisitos">Requisitos</a>
+        <a href="#instalacion">Instalación</a>
+        <a href="#rutas">Rutas públicas</a>
+        <p class="nav-label">Uso</p>
+        <a href="#publicaciones">Publicaciones y formato</a>
+        <a href="#tablones">Tablones</a>
+        <a href="#moderacion">Administración y moderación</a>
+        <p class="nav-label">Referencia</p>
+        <a href="#configuracion">Configuración</a>
+        <a href="#estructura">Estructura del proyecto</a>
+        <a href="#solucion-de-problemas">Solución de problemas</a>
+      </nav>
+      <a class="readme-link" href="../README.md">Volver al README</a>
+    </aside>
+
+    <main>
+      <header>
+        <p class="eyebrow">Guía del proyecto</p>
+        <h1>Documentación de Tenma</h1>
+        <p class="lead">Instala, configura y administra un tablón anónimo de discusión inspirado en los *imageboards*.</p>
+      </header>
+
+      <div class="intro-card">
+        <p>Tenma está construido con PHP y SQLite. PHP atiende las rutas, procesa publicaciones y renderiza las páginas al solicitarlas; las imágenes subidas se guardan en <code>uploads/</code>. No requiere cuentas para participar, Composer ni un proceso de compilación.</p>
+      </div>
+
+      <section class="doc-section" id="introduccion">
+        <h2>Introducción</h2>
+        <p>Un tablón se compone de hilos y respuestas. Se puede crear un hilo con imagen y texto, responder con texto, imagen o ambos, y enlazar publicaciones para mantener el contexto de la conversación. La portada presenta actividad reciente, un directorio de tablones, imágenes y estadísticas.</p>
+        <p>La interfaz funciona en escritorio y móvil. Incluye un menú lateral, formularios plegables en pantallas pequeñas, tema oscuro <strong>Tomorrow</strong> y un visor flotante de imágenes que se puede mover y redimensionar sin cambiar el diseño de la página. Las publicaciones pueden ocultarse localmente en el navegador; esa acción no las elimina para otros visitantes.</p>
+        <p>Los estilos, scripts e iconos de la aplicación se sirven desde endpoints de PHP. La documentación que estás leyendo es un archivo HTML estático separado; la aplicación no genera archivos HTML estáticos para sus páginas.</p>
+      </section>
+
+      <section class="doc-section" id="requisitos">
+        <h2>Requisitos</h2>
+        <ul>
+          <li>PHP 7.4 o superior.</li>
+          <li>Extensiones de PHP <code>pdo_sqlite</code> y <code>mbstring</code>.</li>
+          <li>Apache con <code>mod_rewrite</code> y <code>AllowOverride</code> habilitado para aplicar las reglas de <code>.htaccess</code>.</li>
+          <li>Permisos de lectura y escritura para PHP en el proyecto y sus carpetas de datos.</li>
+          <li>Sesiones de PHP funcionales para acceder al panel administrativo.</li>
+        </ul>
+        <p>No se necesita Composer ni compilar recursos.</p>
+        <p>El límite predeterminado de imagen es 3 MB. Ajusta <code>upload_max_filesize</code> y <code>post_max_size</code> de PHP para que permitan ese tamaño, además del límite configurado en Tenma.</p>
+      </section>
+
+      <section class="doc-section" id="instalacion">
+        <h2>Instalación</h2>
+        <ol>
+          <li>Copia el proyecto en el directorio público de Apache. En XAMPP, por ejemplo: <code>C:\xampp\htdocs\Tenma</code>.</li>
+          <li>Activa <code>mod_rewrite</code> y configura Apache para permitir que el proyecto use sus archivos <code>.htaccess</code>.</li>
+          <li>Verifica que el proceso PHP pueda escribir en el proyecto. En el primer acceso, Tenma prepara SQLite, las carpetas de datos y los archivos <code>.htaccess</code> de protección que falten.</li>
+          <li>Edita el arreglo <code>$config</code> al principio de <code>config.php</code>. Cambia el nombre y la contraseña de administración; establece <code>allowdefaultadminpassword</code> en <code>false</code> antes de exponer el sitio a otras personas.</li>
+          <li>Abre la dirección local, por ejemplo <code>http://localhost/Tenma/</code>.</li>
+        </ol>
+        <div class="callout">
+          <p><strong>Antes de publicar el sitio:</strong> no dejes habilitada la contraseña administrativa de ejemplo. Genera un hash con PHP <code>password_hash()</code>, sustituye el valor de <code>adminpasswordhash</code> y mantén <code>allowdefaultadminpassword</code> en <code>false</code>.</p>
+        </div>
+        <p>Mantén <code>index.php</code> en la raíz del proyecto: es el punto de entrada que carga la configuración, los módulos, procesa la solicitud y selecciona la página o acción correspondiente.</p>
+      </section>
+
+      <section class="doc-section" id="rutas">
+        <h2>Rutas públicas</h2>
+        <p>Las rutas amigables se activan mediante las reglas de Apache. Los ejemplos siguientes suponen que el proyecto está instalado en <code>/Tenma</code>; adapta ese prefijo si usas otra ruta.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Dirección</th><th>Contenido</th></tr></thead>
+            <tbody>
+              <tr><td><code>/</code></td><td>Portada y actividad reciente.</td></tr>
+              <tr><td><code>/b/</code></td><td>Tablón cuyo slug es <code>b</code>; también se admiten los demás slugs configurados.</td></tr>
+              <tr><td><code>/b/pagina/2/</code></td><td>Página de un tablón. También se reconoce el alias <code>/b/page/2/</code>.</td></tr>
+              <tr><td><code>/hilo/123/</code></td><td>Hilo con número 123.</td></tr>
+              <tr><td><code>/overboard/</code></td><td>Vista general de hilos de los tablones.</td></tr>
+              <tr><td><code>/reglas/</code>, <code>/ayuda/</code></td><td>Reglas y ejemplos de formato.</td></tr>
+              <tr><td><code>/noticias/</code>, <code>/donaciones/</code>, <code>/contacto/</code></td><td>Noticias, opciones de donación y contacto.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Se mantienen compatibilidades con las rutas antiguas <code>.html</code> y <code>/threads/</code>. Si las rutas amigables no funcionan, prueba la URL con <code>index.php</code> y revisa que Apache permita <code>mod_rewrite</code> y <code>.htaccess</code>.</p>
+      </section>
+
+      <section class="doc-section" id="publicaciones">
+        <h2>Publicaciones y formato</h2>
+        <h3>Crear y responder</h3>
+        <p>El nombre es opcional; si no se escribe, se muestra el valor de <code>defaultname</code>. <code>forcedanonymity</code> puede configurarse para ignorar los nombres introducidos. No hay cuentas de usuario. Cuando el administrador inicia sesión en el panel, sus publicaciones de esa sesión se identifican como «Administrador».</p>
+        <p>Los hilos aceptan una imagen y texto; las respuestas pueden incluir texto, imagen o ambos. Cada publicación permite una imagen JPG, JPEG, PNG, GIF o WEBP, sujeta a los límites de tamaño y dimensiones de la configuración.</p>
+
+        <h3>Marcas de texto</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Escribe</th><th>Resultado</th></tr></thead>
+            <tbody>
+              <tr><td><code>&gt;&gt;123</code></td><td>Cita y enlaza la publicación 123; también se muestra un enlace de vuelta desde la publicación citada.</td></tr>
+              <tr><td><code>&gt;texto</code></td><td>Greentext: línea verde.</td></tr>
+              <tr><td><code>&lt;texto</code></td><td>Pinktext: línea rosa.</td></tr>
+              <tr><td><code>**texto**</code></td><td>Negrita.</td></tr>
+              <tr><td><code>~texto~</code></td><td>Cursiva.</td></tr>
+              <tr><td><code>_texto_</code></td><td>Subrayado.</td></tr>
+              <tr><td><code>-texto-</code></td><td>Tachado.</td></tr>
+              <tr><td><code>||texto||</code></td><td>Oculta el fragmento como spoiler hasta que se pasa el cursor o se enfoca.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>El contenido de comentarios se presenta con formato limitado; no se ejecuta HTML escrito por los usuarios.</p>
+        <h3>Otras funciones para visitantes</h3>
+        <ul>
+          <li>Reportar publicaciones desde el menú de cada publicación.</li>
+          <li>Eliminar publicaciones propias cuando la opción está disponible.</li>
+          <li>Ocultar publicaciones en el navegador local, sin afectar la vista de otras personas.</li>
+          <li>Consultar actividad, imágenes y estadísticas desde la portada y Overboard.</li>
+          <li>Ver noticias, reglas, ayuda, contacto y opciones de donación cuando estén configuradas.</li>
+        </ul>
+      </section>
+
+      <section class="doc-section" id="tablones">
+        <h2>Tablones</h2>
+        <p>Los tablones se configuran en <code>$config['boards']</code>. Cada entrada define un slug único, un nombre, una descripción y una categoría. Los hilos pertenecen a un tablón y sus respuestas permanecen en el mismo. Cada tablón tiene paginación propia.</p>
+        <p>La configuración incluida define estos tablones:</p>
+        <p>
+          <span class="tag">/b/ General</span>
+          <span class="tag">/a/ Anime y manga</span>
+          <span class="tag">/v/ Videojuegos</span>
+          <span class="tag">/t/ Tecnología</span>
+          <span class="tag">/co/ Cómics y animación</span>
+          <span class="tag">/sp/ Deportes</span>
+          <span class="tag">/x/ Paranormal</span>
+        </p>
+        <p>Al agregar tablones o cambiar sus slugs, comprueba que cada slug sea único y que las rutas coincidan con lo que deseas publicar. Las publicaciones existentes se conservan en General durante la actualización que añadió la separación por tablones.</p>
+        <p>Tenma no ofrece tablones +18. Las reglas del sitio prohíben contenido sexual explícito en todos los tablones.</p>
+        <h3>Banners y avisos</h3>
+        <p>Coloca banners JPG, JPEG, PNG, GIF o WEBP en <code>imgs/banners/</code>. Cada página de tablón elige uno al azar y lo ajusta al ancho de pantallas pequeñas. Los avisos importantes se administran desde <strong>Administración → Ajustes → Avisos importantes</strong> y, si están activados y tienen texto, aparecen en los tablones, dentro de los hilos y en Overboard.</p>
+      </section>
+
+      <section class="doc-section" id="moderacion">
+        <h2>Administración y moderación</h2>
+        <p>El acceso al panel se controla mediante una sesión administrativa y las credenciales definidas en <code>config.php</code>. Para abrir el formulario de administración usa <code>http://localhost/Tenma/index.php?mode=manage</code> o la URL equivalente de tu instalación.</p>
+        <h3>Publicaciones pendientes</h3>
+        <p>El modo seguro se activa en <strong>Administración → Ajustes</strong>. Cuando está habilitado, las publicaciones de usuarios no se muestran hasta que se aprueban en <strong>Pendientes</strong>; el administrador puede aprobarlas o rechazarlas. Las publicaciones del administrador se muestran inmediatamente. Este modo está desactivado inicialmente para conservar el comportamiento habitual.</p>
+        <h3>Reportes y baneos</h3>
+        <ul>
+          <li>El resumen administrativo muestra reportes nuevos, publicaciones pendientes, publicaciones visibles y baneos activos.</li>
+          <li>Los reportes se pueden filtrar por estado, motivo y fecha, marcar como revisados, resolver o reabrir sin perder su historial.</li>
+          <li>El administrador puede ir al hilo asociado a un reporte y eliminar varias publicaciones seleccionadas.</li>
+          <li>Los baneos activos y vencidos se administran desde el panel; se conserva el motivo, la fecha de creación y la expiración.</li>
+          <li>Es posible banear usando el hash asociado a una publicación durante 1 hora, 1 día, 7 días, 30 días o permanentemente.</li>
+          <li>El acceso al panel limita los intentos fallidos y bloquea temporalmente nuevos intentos desde la misma IP tras varios fallos.</li>
+        </ul>
+        <h3>Noticias y ajustes</h3>
+        <p>En <strong>Administración → Blog / Noticias</strong> se pueden crear, editar y eliminar noticias. Se publican en <code>/noticias/</code> y admiten texto plano y saltos de línea. En Ajustes se configura también el modo seguro y el texto de los avisos.</p>
+      </section>
+
+      <section class="doc-section" id="configuracion">
+        <h2>Configuración</h2>
+        <p>Los valores principales están en el arreglo <code>$config</code> al inicio de <code>config.php</code>. Los siguientes son los valores predeterminados del proyecto; cambia solo los que necesites.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Opción</th><th>Predeterminado</th><th>Uso</th></tr></thead>
+            <tbody>
+              <tr><td><code>title</code>, <code>subtitle</code></td><td>Tenma y descripción del tablón</td><td>Identidad que muestra el sitio.</td></tr>
+              <tr><td><code>timezone</code></td><td><code>America/Mexico_City</code></td><td>Zona horaria válida de PHP para fechas.</td></tr>
+              <tr><td><code>adminusername</code></td><td><code>admin</code></td><td>Usuario del panel; cámbialo para tu instalación.</td></tr>
+              <tr><td><code>adminpasswordhash</code></td><td>Hash de ejemplo</td><td>Hash generado con <code>password_hash()</code>; nunca uses aquí la contraseña en texto plano.</td></tr>
+              <tr><td><code>allowdefaultadminpassword</code></td><td><code>true</code></td><td>Deshabilita la contraseña de ejemplo al configurar el sitio.</td></tr>
+              <tr><td><code>postsperpage</code>, <code>maxpages</code></td><td>10, 10</td><td>Publicaciones/hilos por página y páginas máximas.</td></tr>
+              <tr><td><code>forcedanonymity</code>, <code>defaultname</code></td><td><code>false</code>, <code>Anónimo</code></td><td>Control del nombre enviado por visitantes y nombre mostrado si se deja vacío.</td></tr>
+              <tr><td><code>cooldown</code></td><td>5 segundos</td><td>Espera entre publicaciones.</td></tr>
+              <tr><td><code>namelimit</code>, <code>subjectlimit</code>, <code>commentlimit</code></td><td>20, 100, 2000 caracteres</td><td>Límites de nombre, asunto y comentario.</td></tr>
+              <tr><td><code>maxreplieshown</code></td><td>5</td><td>Respuestas mostradas en cada hilo resumido.</td></tr>
+              <tr><td><code>maximagesize</code></td><td>3 MB</td><td>Tamaño máximo de imagen por archivo.</td></tr>
+              <tr><td><code>maximagewidth</code>, <code>maximageheight</code></td><td>12000 × 12000</td><td>Dimensiones máximas aceptadas.</td></tr>
+              <tr><td><code>maximagepixels</code></td><td>40 millones</td><td>Límite de píxeles de la imagen.</td></tr>
+              <tr><td><code>allowedtypes</code></td><td>JPEG, PNG, GIF, WEBP</td><td>Tipos MIME de imagen permitidos.</td></tr>
+              <tr><td><code>postsperhour</code>, <code>reportspershour</code></td><td>40, 12</td><td>Límites por hash de IP dentro de una ventana de una hora.</td></tr>
+              <tr><td><code>badstrings</code></td><td>Vacío</td><td>Frases literales bloqueadas en nombre, asunto o comentario.</td></tr>
+              <tr><td><code>trustedproxies</code></td><td>Vacío</td><td>IPs o rangos CIDR de proxies inversos de confianza; no agregues proxies que no controles.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Colores y tipografía</h3>
+        <p>Los colores del tema base se personalizan con los valores de color del arreglo <code>$config</code> en formato hexadecimal CSS (<code>#RRGGBB</code>); <code>fonts</code> acepta una lista CSS. El selector de tema está en el menú lateral. El tema oscuro Tomorrow también adapta campos y controles de formularios.</p>
+        <h3>Donaciones, contacto y noticias</h3>
+        <p>Configura <code>$config['donations']</code> con el enlace HTTPS de PayPal y la dirección de cada wallet de Bitcoin, Ethereum, Litecoin o Monero. La página <code>/donaciones/</code> solo muestra los métodos que tengan una dirección configurada. Los datos públicos de contacto se establecen en <code>$config['contact']</code>.</p>
+        <h3>Almacenamiento</h3>
+        <p>La base de datos SQLite se crea en <code>database/tenma.sqlite</code> y las imágenes subidas se guardan en <code>uploads/</code>, conforme a las rutas configuradas. Mantén ambos directorios protegidos y realiza copias de seguridad coherentes de la base de datos y las imágenes antes de actualizaciones importantes.</p>
+      </section>
+
+      <section class="doc-section" id="estructura">
+        <h2>Estructura del proyecto</h2>
+        <pre class="file-tree">Tenma/
+├── app/
+│   ├── Assets.php       # Estilos, scripts e iconos servidos por PHP
+│   ├── Bootstrap.php    # Preparación del entorno y comprobaciones
+│   ├── Controllers.php  # Publicación, administración y acciones
+│   ├── Database.php     # SQLite y consultas de datos
+│   ├── Pages.php        # Construcción de páginas
+│   ├── Rendering.php    # Presentación de hilos y publicaciones
+│   └── Support.php      # Rutas, seguridad y utilidades
+├── database/            # Base de datos y datos administrativos
+├── docs/
+│   └── index.html       # Esta documentación estática
+├── imgs/
+│   └── banners/         # Banners opcionales para tablones
+├── uploads/             # Imágenes subidas
+├── config.php           # Configuración del sitio
+└── index.php            # Punto de entrada y enrutador</pre>
+        <p>Los directorios <code>database/</code>, <code>uploads/</code> e <code>imgs/</code> incluyen reglas de protección mediante <code>.htaccess</code>. Evita eliminar esas reglas al desplegar el proyecto.</p>
+      </section>
+
+      <section class="doc-section" id="solucion-de-problemas">
+        <h2>Solución de problemas</h2>
+        <h3>Las rutas muestran un error 404</h3>
+        <p>Confirma que <code>mod_rewrite</code> esté activo, que <code>AllowOverride</code> permita leer <code>.htaccess</code> y que el proyecto se sirva desde su directorio. Las rutas amigables dependen de Apache. Comprueba también una URL directa como <code>/Tenma/index.php</code>.</p>
+        <h3>Falta una extensión de PHP</h3>
+        <p>Activa <code>pdo_sqlite</code> y <code>mbstring</code> en la configuración PHP que utiliza Apache. La CLI y Apache pueden cargar archivos <code>php.ini</code> diferentes.</p>
+        <h3>No se crea la base de datos o no se pueden guardar imágenes</h3>
+        <p>Concede a PHP permisos de escritura en el proyecto y, en especial, en <code>database/</code> y <code>uploads/</code>. Revisa los registros de errores de PHP y Apache; Tenma no muestra detalles internos al visitante.</p>
+        <h3>Se rechaza una imagen o una carga grande</h3>
+        <p>Comprueba que sea una imagen JPG, JPEG, PNG, GIF o WEBP y que respete el tamaño y dimensiones configurados en <code>config.php</code>. Revisa también que <code>upload_max_filesize</code> y <code>post_max_size</code> en PHP no sean inferiores al límite deseado.</p>
+        <h3>El banner no aparece</h3>
+        <p>Verifica que la imagen esté directamente en <code>imgs/banners/</code>, con una extensión admitida, y que Apache/PHP pueda leerla.</p>
+        <h3>Preparar una actualización</h3>
+        <p>Haz una copia de <code>config.php</code>, <code>database/</code> y <code>uploads/</code> antes de actualizar. No reemplaces el archivo de configuración con uno nuevo sin conservar las credenciales y ajustes propios.</p>
+      </section>
+
+      <footer>
+        <p>Guía del proyecto Tenma. Consulta el <a href="../README.md">README</a> para el resumen e inicio rápido.</p>
+        <a class="back-to-top" href="#top">Volver al inicio ↑</a>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

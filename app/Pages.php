@@ -49,11 +49,6 @@ function renderRules(array $config): string {
             'title' => 'Tablones de intereses',
             'intro' => 'Mantén cada conversación relacionada con el tema del tablón.',
         ],
-        'adult' => [
-            'id' => 'tablones-adultos',
-            'title' => 'Tablones para adultos (+18)',
-            'intro' => 'Reglas adicionales para los tablones que requieren mayoría de edad.',
-        ],
     ];
     $rulesByGroup = array_fill_keys(array_keys($groups), []);
     foreach ($config['rules'] as $rule) {
@@ -72,14 +67,10 @@ function renderRules(array $config): string {
         'media' => array_keys($boards),
         'general' => isset($boards['b']) ? ['b'] : [],
         'interests' => [],
-        'adult' => [],
     ];
     foreach ($boards as $slug => $board) {
         if ((string)($board['category'] ?? '') === 'Intereses') {
             $scopes['interests'][] = $slug;
-        }
-        if (!empty($board['adult'])) {
-            $scopes['adult'][] = $slug;
         }
     }
 
@@ -344,7 +335,7 @@ function renderHome(array $allposts, array $config): string {
     foreach ($boardGroups as $category => $links) {
         $groupHtml = '<div class="index-board-group"><h4>' . e($category) . '</h4>'
             . implode('', $links) . '</div>';
-        if (in_array($category, ['General', 'NSFW'], true)) {
+        if ($category === 'General') {
             $leftBoardGroupsHtml .= $groupHtml;
         } else {
             $rightBoardGroupsHtml .= $groupHtml;
@@ -577,28 +568,12 @@ function renderBoard(
     $boardPrefix = 'board-' . $boardSlug;
     $pageHtml = paginationHtml($pagenumber, $totalpages, $boardPrefix, $config);
 
-    $adultContent = !empty($board['adult']);
-    $content = ($adultContent ? adultContentWarning() : '')
-        . '<div class="board-column">' . $bannerHtml . '<header class="board-page-heading"><h1>' . e($title) . '</h1><p>' . e($subtitle) . '</p></header><hr>'
+    $content = '<div class="board-column">' . $bannerHtml . '<header class="board-page-heading"><h1>' . e($title) . '</h1><p>' . e($subtitle) . '</p></header><hr>'
         . $pendingNotice . $formHtml . $notice . '<form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" data-confirm="¿Deseas eliminar las publicaciones seleccionadas?">'
         . '<input type="hidden" name="return_to" value="' . e(boardUrl($boardSlug, $pagenumber)) . '">'
         . $postHtml . $pageHtml . '</form></div>';
 
-    return renderPage($title, $content, $config, [], true, $adultContent);
-}
-
-function adultContentWarning(): string {
-    $homeUrl = pageUrl('home');
-    return '<dialog class="adult-warning" open data-adult-warning aria-labelledby="adult-warning-title" aria-describedby="adult-warning-description">'
-        . '<div class="adult-warning-panel"><header class="adult-warning-header"><h2 id="adult-warning-title">Aviso de contenido para adultos</h2>'
-        . '<a class="adult-warning-close" href="' . e($homeUrl) . '" aria-label="Cancelar y volver a Inicio">&times;</a></header>'
-        . '<div class="adult-warning-content"><p id="adult-warning-description">Este tablón puede contener material NSFW, incluidas imágenes o lenguaje de carácter sexual, y está destinado exclusivamente a personas adultas.</p>'
-        . '<p>Solo continúa si tienes al menos 18 años (o la mayoría de edad legal en tu ubicación) y tienes permitido acceder a este contenido. Si eres menor o no deseas verlo, selecciona Cancelar.</p>'
-        . '<p>El contenido lo publican usuarios. Tenma muestra este aviso, pero no verifica la edad.</p>'
-        . '<p data-adult-warning-read-error class="adult-warning-storage-message" hidden>No se pudo consultar el almacenamiento local. Si aceptas, es posible que el aviso vuelva a aparecer en otra visita.</p>'
-        . '<div class="adult-warning-actions"><button type="button" data-adult-warning-accept>Aceptar</button>'
-        . '<a class="adult-warning-cancel" href="' . e($homeUrl) . '">Cancelar</a></div></div></div></dialog>'
-        . '<p class="adult-warning-storage-status" data-adult-warning-storage-status role="status" hidden>No se pudo guardar tu aceptación en este navegador. Puedes continuar esta vez, pero el aviso podría aparecer de nuevo.</p>';
+    return renderPage($title, $content, $config, [], true);
 }
 
 /**
@@ -667,15 +642,13 @@ function renderThread(array $thread, array $allposts, array $config): string {
     $deleteForm = '<div class="delete"><button type="submit">Eliminar</button></div>';
     $postHtml .= '<hr class="clear-posts">';
 
-    $adultContent = !empty($board['adult']);
-    $content = ($adultContent ? adultContentWarning() : '')
-        . '<div class="board-column"><header class="thread-page-heading"><h1>' . e($title) . '</h1></header>
+    $content = '<div class="board-column"><header class="thread-page-heading"><h1>' . e($title) . '</h1></header>
 <hr>' . $pendingNotice . $replySection . $importantNotice . '
 <form method="POST" action="' . e(siteUrl($config['tenmafile'])) . '" data-confirm="¿Deseas eliminar las publicaciones seleccionadas?">'
         . '<input type="hidden" name="return_to" value="' . e(threadUrl($threadnum)) . '">'
         . $postHtml . $deleteForm . '</form></div>';
 
-    return renderPage($title, $content, $config, [], true, $adultContent);
+    return renderPage($title, $content, $config, [], true);
 }
 
 /**

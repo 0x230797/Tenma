@@ -93,13 +93,9 @@ $config = [
     // Textos del tablón
     'defaultname'        => 'Anónimo',
     'deletionphrase'     => 'Eliminado',
-    // Cada tablón define una ruta única (slug), nombre, descripción y categoría; adult marca tablones +18.
+    // Cada tablón define una ruta única (slug), nombre, descripción y categoría.
     'boards' => [
         ['slug'  => 'b',    'name' => 'General',            'description' => 'Conversación y publicaciones variadas',     'category' => 'General'],
-        ['slug'  => 's',    'name' => 'Sexy',               'description' => 'Fotografías de mujeres adultas',            'category' => 'NSFW', 'adult' => true],
-        ['slug'  => 'h',    'name' => 'Hentai',             'description' => 'Ilustración y animación para adultos',      'category' => 'NSFW', 'adult' => true],
-        ['slug'  => 'e',    'name' => 'Ecchi',              'description' => 'Anime y manga para adultos',                'category' => 'NSFW', 'adult' => true],
-        ['slug'  => 'lgbt', 'name' => 'LGBT+',              'description' => 'Tablón relacionado con la comunidad LGBT+', 'category' => 'NSFW', 'adult' => true],
         ['slug'  => 'a',    'name' => 'Anime y manga',      'description' => 'Debates sobre anime y manga',               'category' => 'Intereses'],
         ['slug'  => 'v',    'name' => 'Videojuegos',        'description' => 'Debates sobre videojuegos',                 'category' => 'Intereses'],
         ['slug'  => 't',    'name' => 'Tecnología',         'description' => 'Informática, tecnología y dispositivos',    'category' => 'Intereses'],
@@ -188,7 +184,7 @@ $config = [
         [
             'group' => 'general',
             'title' => 'Contenido apropiado para /b/',
-            'desc'  => '/b/ es para conversaciones variadas, pero sigue sujeto a todas las reglas globales. El contenido sexual explícito debe permanecer en los tablones marcados +18.',
+            'desc'  => '/b/ es para conversaciones variadas, pero sigue sujeto a todas las reglas globales. No se admite contenido sexual explícito en ningún tablón.',
         ],
         [
             'group' => 'general',
@@ -209,26 +205,6 @@ $config = [
             'group' => 'interests',
             'title' => 'Debate sobre aficiones',
             'desc'  => 'Puedes criticar obras, equipos, juegos o ideas; no conviertas el desacuerdo en ataques a otros usuarios ni en campañas de hostigamiento.',
-        ],
-        [
-            'group' => 'adult',
-            'title' => 'Acceso exclusivo para adultos',
-            'desc'  => 'Los tablones marcados +18 son exclusivamente para personas adultas. Tenma muestra un aviso, pero no verifica la edad: si eres menor de edad, no entres ni publiques allí.',
-        ],
-        [
-            'group' => 'adult',
-            'title' => 'Personas representadas',
-            'desc'  => 'Todo contenido sexual debe representar únicamente a personas adultas cuya edad sea inequívoca. No publiques contenido sexual de menores, de edad ambigua o que los presente como adultos.',
-        ],
-        [
-            'group' => 'adult',
-            'title' => 'Consentimiento y privacidad',
-            'desc'  => 'No publiques imágenes íntimas de personas reales sin su consentimiento ni datos que permitan identificarlas o localizarlas. Que una imagen esté disponible en otro sitio no significa que tengas permiso para republicarla.',
-        ],
-        [
-            'group' => 'adult',
-            'title' => 'Contenido permitido por tablón',
-            'desc'  => 'Respeta la descripción de cada tablón +18 y mantén ese contenido dentro de ellos. El aviso de edad no exime de cumplir las reglas globales ni las leyes aplicables.',
         ],
     ],
     // Ejemplos de formato que aparecen en la página de ayuda.

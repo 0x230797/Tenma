@@ -228,7 +228,26 @@ function readPosts(array $config): array {
  * Lee solo las publicaciones aprobadas que pueden aparecer en el sitio público.
  */
 function readPublicPosts(array $config): array {
-    return getPDO($config)->query('SELECT * FROM posts WHERE approved = 1 ORDER BY num ASC')->fetchAll(PDO::FETCH_ASSOC);
+    $boardSlugs = array_keys(boardDefinitions($config));
+    if ($boardSlugs === []) {
+        return [];
+    }
+    // Conserva publicaciones históricas sin tablón, cuyo slug predeterminado es "hc".
+    $boardSlugs[] = 'hc';
+
+    $placeholders = [];
+    $parameters = [];
+    foreach ($boardSlugs as $index => $slug) {
+        $placeholder = 'board_' . $index;
+        $placeholders[] = ':' . $placeholder;
+        $parameters[$placeholder] = $slug;
+    }
+
+    $stmt = getPDO($config)->prepare(
+        'SELECT * FROM posts WHERE approved = 1 AND board IN (' . implode(', ', $placeholders) . ') ORDER BY num ASC'
+    );
+    $stmt->execute($parameters);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**

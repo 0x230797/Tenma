@@ -171,7 +171,7 @@ function generateStyles(array $config): string {
 
     /* ===== Clases estructurales de páginas ===== */
     .content-card, .error-page-card, .delete-expired-message, .index-welcome, .index-boards-panel,
-    .contact-method, .news-article, .news-empty, .report-form-card, .adult-warning-panel {
+    .contact-method, .news-article, .news-empty, .report-form-card {
         border: 1px solid var(--border-color);
         background: var(--surface-background);
     }
@@ -282,7 +282,7 @@ function generateStyles(array $config): string {
     .index-image-caption b { color: var(--post-subject-color); }
     .activity-board-label { color: var(--post-subject-color); font-weight: bold; }
     .index-welcome-header { display: flex; align-items: center; justify-content: space-between; padding: 3px 8px; background: var(--text-color); color: #fff; }
-    .index-welcome-header h2, .adult-warning-header h2, .report-confirmation h2 { font-size: 1.1rem; }
+    .index-welcome-header h2, .report-confirmation h2 { font-size: 1.1rem; }
     .index-welcome-close { border: 1px solid #fff; background: transparent; color: #fff; cursor: pointer; line-height: 1; }
     .index-welcome-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     body[data-theme="midnight"] .index-welcome-header { background: var(--section-color); color: var(--text-color); }
@@ -358,10 +358,10 @@ function generateStyles(array $config): string {
     .report-form-title { margin: -16px -16px 0; padding: 3px 10px; background: var(--section-color); font-size: 1.2rem }
     .report-form textarea { display: block; min-height: 150px; border: 1px solid var(--border-color); font: inherit; line-height: 1.5; resize: vertical }
     .report-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
-    .report-submit, .report-cancel, .adult-warning-actions button, .adult-warning-cancel { border: 1px solid var(--border-color); background: var(--menu-background); color: var(--text-color);font: inherit; text-decoration: none; cursor: pointer; }
+    .report-submit, .report-cancel { border: 1px solid var(--border-color); background: var(--menu-background); color: var(--text-color); font: inherit; text-decoration: none; cursor: pointer; }
     .report-submit, .report-cancel { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; padding: 5px 10px }
     .report-submit { background: var(--section-color); font-weight: bold }
-    .report-submit:hover, .report-cancel:hover, .adult-warning-actions button:hover, .adult-warning-cancel:hover { background: var(--menu-hover-background); }
+    .report-submit:hover, .report-cancel:hover { background: var(--menu-hover-background); }
     .report-confirmation { text-align: center }
     .report-confirmation h2 { margin-bottom: 8px }
     .report-confirmation p { margin-bottom: 16px; line-height: 1.5 }
@@ -394,20 +394,6 @@ function generateStyles(array $config): string {
     .rules-numbered-list li:last-child { margin-bottom: 0 }
     .rules-numbered-list h3 { margin-bottom: 2px; font-size: .94rem }
     .rules-numbered-list p { font-size: .9rem; line-height: 1.5 }
-    .adult-warning { position: fixed; inset: 0; box-sizing: border-box; place-items: center; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 18px; border: 0; background: rgba(0, 0, 0, .58); color: var(--text-color) }
-    .adult-warning[open] { display: grid }
-    .adult-warning::backdrop { background: transparent }
-    body.adult-content .container > :not(.adult-warning) { visibility: hidden }
-    .adult-warning-panel { width: min(350px, 100%); max-height: calc(100vh - 36px); overflow-y: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .35) }
-    .adult-warning-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; background: #8b0000; color: #fff }
-    .adult-warning-header h2 { margin: 0 }
-    .adult-warning-close { color: #fff; font-size: 1.5rem; line-height: 1; text-decoration: none }
-    .adult-warning-content { padding: 12px 14px }
-    .adult-warning-content p { margin: 0 0 12px; line-height: 1.45 }
-    .adult-warning-storage-message, .adult-warning-storage-status { color: var(--error-text-color); font-size: .9rem }
-    .adult-warning-actions { display: flex; justify-content: center; gap: 10px; margin-top: 16px }
-    .adult-warning-actions button, .adult-warning-cancel { padding: 5px 12px; border-radius: 2px }
-    .adult-warning-storage-status { margin: 8px 0; padding: 8px; border: 1px solid var(--border-color); background: var(--surface-background) }
     @media (max-width: 760px) {
         .rules-layout { grid-template-columns: minmax(0, 1fr); }
         .rules-index { position: static; max-height: none; }
@@ -632,49 +618,6 @@ function generateScript(): string {
                 } catch (error) {
                     console.warn('No se pudo guardar el tema seleccionado.', error);
                 }
-            });
-        }
-
-        var adultWarning = document.querySelector('[data-adult-warning]');
-        if (adultWarning) {
-            var adultConsentKey = 'tenma-nsfw-accepted';
-            var adultWarningAccept = adultWarning.querySelector('[data-adult-warning-accept]');
-            var adultWarningReadError = adultWarning.querySelector('[data-adult-warning-read-error]');
-            var adultWarningStorageStatus = document.querySelector('[data-adult-warning-storage-status]');
-            var adultConsentSaved = false;
-
-            try {
-                adultConsentSaved = localStorage.getItem(adultConsentKey) === '1';
-            } catch (error) {
-                console.warn('No se pudo consultar la aceptación del aviso para adultos.', error);
-                adultWarningReadError.hidden = false;
-            }
-
-            adultWarning.addEventListener('cancel', function (event) {
-                event.preventDefault();
-            });
-
-            function closeAdultWarning() {
-                document.body.classList.remove('adult-content');
-                adultWarning.close();
-            }
-
-            if (adultConsentSaved) {
-                closeAdultWarning();
-            } else {
-                adultWarning.removeAttribute('open');
-                adultWarning.showModal();
-                adultWarningAccept.focus();
-            }
-
-            adultWarningAccept.addEventListener('click', function () {
-                try {
-                    localStorage.setItem(adultConsentKey, '1');
-                } catch (error) {
-                    console.warn('No se pudo guardar la aceptación del aviso para adultos.', error);
-                    adultWarningStorageStatus.hidden = false;
-                }
-                closeAdultWarning();
             });
         }
 
