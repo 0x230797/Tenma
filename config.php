@@ -96,12 +96,18 @@ $config = [
     // Cada tablón define una ruta única (slug), nombre, descripción y categoría.
     'boards' => [
         ['slug'  => 'b',    'name' => 'General',            'description' => 'Conversación y publicaciones variadas',     'category' => 'General'],
-        ['slug'  => 'a',    'name' => 'Anime y manga',      'description' => 'Debates sobre anime y manga',               'category' => 'Intereses'],
+        ['slug'  => 'a',    'name' => 'Anime y manga',      'description' => 'Debates sobre anime y manga',               'category' => 'Cultura japonesa'],
+        ['slug'  => 'cosplay', 'name' => 'Cosplay',         'description' => 'Cosplay, vestuario y caracterización', 'category' => 'Cultura japonesa'],
         ['slug'  => 'v',    'name' => 'Videojuegos',        'description' => 'Debates sobre videojuegos',                 'category' => 'Intereses'],
         ['slug'  => 't',    'name' => 'Tecnología',         'description' => 'Informática, tecnología y dispositivos',    'category' => 'Intereses'],
         ['slug'  => 'co',   'name' => 'Cómics y animación', 'description' => 'Cómics, dibujos animados y animación',      'category' => 'Intereses'],
         ['slug'  => 'sp',   'name' => 'Deportes',           'description' => 'Deportes y competiciones',                  'category' => 'Intereses'],
         ['slug'  => 'x',    'name' => 'Paranormal',         'description' => 'Misterios y temas paranormales',            'category' => 'Intereses'],
+        ['slug'  => 'ciencia', 'name' => 'Ciencia y espacio', 'description' => 'Ciencia, espacio y matemáticas', 'category' => 'Intereses'],
+        ['slug'  => 'animales', 'name' => 'Animales y naturaleza', 'description' => 'Mascotas, fauna y naturaleza', 'category' => 'Intereses'],
+        ['slug'  => 'arte',  'name' => 'Arte y dibujo',     'description' => 'Dibujo, ilustración y diseño', 'category' => 'Creativo'],
+        ['slug'  => 'foto',  'name' => 'Fotografía',        'description' => 'Fotografía, equipo y técnicas', 'category' => 'Creativo'],
+        ['slug'  => 'cocina', 'name' => 'Cocina y comida',   'description' => 'Recetas, platillos y gastronomía', 'category' => 'Creativo'],
     ],
     // Reglas públicas: cada entrada muestra su title y desc. group organiza reglas adicionales.
     'rules' => [
@@ -194,7 +200,7 @@ $config = [
         [
             'group' => 'interests',
             'title' => 'Publica en el tablón adecuado',
-            'desc'  => 'Mantén las conversaciones relacionadas con el tema indicado en cada tablón, por ejemplo anime en /a/, videojuegos en /v/, tecnología en /t/ o deportes en /sp/. Para temas variados, usa /b/.',
+            'desc'  => 'Mantén las conversaciones relacionadas con el tema indicado en cada tablón, por ejemplo anime en /a/, cosplay en /cosplay/, ciencia en /ciencia/, arte en /arte/ o videojuegos en /v/. Para temas variados, usa /b/.',
         ],
         [
             'group' => 'interests',

@@ -86,12 +86,13 @@
       <section class="doc-section" id="requisitos">
         <h2>Requisitos</h2>
         <ul>
-          <li>PHP 7.4 o superior.</li>
+          <li>PHP con parches de seguridad para su rama: 8.3.38, 8.4.29, 8.5.14 o 8.6.1 como mínimos.</li>
           <li>Extensiones de PHP <code>pdo_sqlite</code> y <code>mbstring</code>.</li>
           <li>Apache con <code>mod_rewrite</code> y <code>AllowOverride</code> habilitado para aplicar las reglas de <code>.htaccess</code>.</li>
           <li>Permisos de lectura y escritura para PHP en el proyecto y sus carpetas de datos.</li>
           <li>Sesiones de PHP funcionales para acceder al panel administrativo.</li>
         </ul>
+        <p>El módulo de PHP para Apache fue afectado por <a href="https://github.com/php/php-src/security/advisories/GHSA-6mvj-rw88-vq2q">CVE-2026-151113</a> y <a href="https://github.com/php/php-src/security/advisories/GHSA-q3c8-9r63-7m6r">CVE-2026-150630</a>. Las versiones con la corrección son 8.3.38, 8.4.29, 8.5.14 y 8.6.1; Tenma bloquea las anteriores. Actualiza el PHP que carga Apache y reinicia Apache; actualizar solo el ejecutable de consola no basta. Consulta también las <a href="https://www.php.net/supported-versions.php">ramas de PHP con soporte</a>.</p>
         <p>No se necesita Composer ni compilar recursos.</p>
         <p>El límite predeterminado de imagen es 3 MB. Ajusta <code>upload_max_filesize</code> y <code>post_max_size</code> de PHP para que permitan ese tamaño, además del límite configurado en Tenma.</p>
       </section>
@@ -102,11 +103,11 @@
           <li>Copia el proyecto en el directorio público de Apache. En XAMPP, por ejemplo: <code>C:\xampp\htdocs\Tenma</code>.</li>
           <li>Activa <code>mod_rewrite</code> y configura Apache para permitir que el proyecto use sus archivos <code>.htaccess</code>.</li>
           <li>Verifica que el proceso PHP pueda escribir en el proyecto. En el primer acceso, Tenma prepara SQLite, las carpetas de datos y los archivos <code>.htaccess</code> de protección que falten.</li>
-          <li>Edita el arreglo <code>$config</code> al principio de <code>config.php</code>. Cambia el nombre y la contraseña de administración; establece <code>allowdefaultadminpassword</code> en <code>false</code> antes de exponer el sitio a otras personas.</li>
+          <li>Edita el arreglo <code>$config</code> al principio de <code>config.php</code>. Cambia el nombre y sustituye <code>adminpasswordhash</code> por tu propio hash antes de exponer el sitio a otras personas.</li>
           <li>Abre la dirección local, por ejemplo <code>http://localhost/Tenma/</code>.</li>
         </ol>
         <div class="callout">
-          <p><strong>Antes de publicar el sitio:</strong> no dejes habilitada la contraseña administrativa de ejemplo. Genera un hash con PHP <code>password_hash()</code>, sustituye el valor de <code>adminpasswordhash</code> y mantén <code>allowdefaultadminpassword</code> en <code>false</code>.</p>
+          <p><strong>Antes de publicar el sitio:</strong> genera un hash con PHP <code>password_hash()</code> y sustituye el valor de <code>adminpasswordhash</code>.</p>
         </div>
         <p>Mantén <code>index.php</code> en la raíz del proyecto: es el punto de entrada que carga la configuración, los módulos, procesa la solicitud y selecciona la página o acción correspondiente.</p>
       </section>
@@ -167,16 +168,11 @@
       <section class="doc-section" id="tablones">
         <h2>Tablones</h2>
         <p>Los tablones se configuran en <code>$config['boards']</code>. Cada entrada define un slug único, un nombre, una descripción y una categoría. Los hilos pertenecen a un tablón y sus respuestas permanecen en el mismo. Cada tablón tiene paginación propia.</p>
-        <p>La configuración incluida define estos tablones:</p>
-        <p>
-          <span class="tag">/b/ General</span>
-          <span class="tag">/a/ Anime y manga</span>
-          <span class="tag">/v/ Videojuegos</span>
-          <span class="tag">/t/ Tecnología</span>
-          <span class="tag">/co/ Cómics y animación</span>
-          <span class="tag">/sp/ Deportes</span>
-          <span class="tag">/x/ Paranormal</span>
-        </p>
+        <p>La configuración incluida organiza estos tablones por secciones:</p>
+        <p><strong>General:</strong> <span class="tag">/b/ General</span></p>
+        <p><strong>Cultura japonesa:</strong> <span class="tag">/a/ Anime y manga</span> <span class="tag">/cosplay/ Cosplay</span></p>
+        <p><strong>Intereses:</strong> <span class="tag">/v/ Videojuegos</span> <span class="tag">/t/ Tecnología</span> <span class="tag">/co/ Cómics y animación</span> <span class="tag">/sp/ Deportes</span> <span class="tag">/x/ Paranormal</span> <span class="tag">/ciencia/ Ciencia y espacio</span> <span class="tag">/animales/ Animales y naturaleza</span></p>
+        <p><strong>Creativo:</strong> <span class="tag">/arte/ Arte y dibujo</span> <span class="tag">/foto/ Fotografía</span> <span class="tag">/cocina/ Cocina y comida</span></p>
         <p>Al agregar tablones o cambiar sus slugs, comprueba que cada slug sea único y que las rutas coincidan con lo que deseas publicar. Las publicaciones existentes se conservan en General durante la actualización que añadió la separación por tablones.</p>
         <p>Tenma no ofrece tablones +18. Las reglas del sitio prohíben contenido sexual explícito en todos los tablones.</p>
         <h3>Banners y avisos</h3>

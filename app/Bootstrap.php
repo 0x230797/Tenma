@@ -44,8 +44,17 @@ set_exception_handler(static function (Throwable $error): void {
         . '</body></html>';
 });
 
-if (version_compare(PHP_VERSION, '7.4.0', '<')) {
-    die($siteName . ' requiere PHP 7.4 o superior. Estás usando PHP ' . PHP_VERSION);
+// Mínimos corregidos para CVE-2026-151113 y CVE-2026-150630 por rama.
+$minimumPhpVersions = [
+    '8.3' => '8.3.38',
+    '8.4' => '8.4.29',
+    '8.5' => '8.5.14',
+    '8.6' => '8.6.1',
+];
+$phpBranch = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+$minimumPhpVersion = $minimumPhpVersions[$phpBranch] ?? '8.6.1';
+if (version_compare(PHP_VERSION, $minimumPhpVersion, '<')) {
+    die($siteName . ' requiere PHP con los parches de seguridad actuales (mínimos por rama: 8.3.38, 8.4.29, 8.5.14 o 8.6.1). Versión detectada: ' . PHP_VERSION);
 }
 
 foreach (['pdo_sqlite', 'mbstring'] as $requiredExtension) {

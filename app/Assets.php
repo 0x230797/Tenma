@@ -291,14 +291,14 @@ function generateStyles(array $config): string {
     .index-welcome-content p + p { margin-top: 1em; }
     .index-boards-activity ul li { padding: 5px 5px 5px 10px; }
     .index-boards-activity ul li:nth-child(even) { background: var(--surface-alt-background); }
-    .index-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; padding: 0 15px 10px; }
+    .index-boards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 10px; padding: 0 15px 10px; }
     .index-board-column { min-width: 0; }
     .index-board-group { min-width: 0; }
     .index-board-group h4 { padding: 10px 0 0; }
     .index-board-link { display: block; margin: 2px 0; line-height: 1.35; text-decoration: none; }
     .index-board-general { font-weight: bold; }
     .index-board-slug { color: var(--muted-text-color); }
-    @media (max-width: 760px) {
+    @media (max-width: 900px) {
         .index-boards { grid-template-columns: 1fr; gap: 18px; }
     }
     .overboard-board-label { margin: 8px 0 2px; color: var(--post-subject-color); font-weight: bold; }

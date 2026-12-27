@@ -46,7 +46,7 @@ function renderRules(array $config): string {
         ],
         'interests' => [
             'id' => 'tablones-intereses',
-            'title' => 'Tablones de intereses',
+            'title' => 'Tablones temáticos',
             'intro' => 'Mantén cada conversación relacionada con el tema del tablón.',
         ],
     ];
@@ -66,13 +66,8 @@ function renderRules(array $config): string {
     $scopes = [
         'media' => array_keys($boards),
         'general' => isset($boards['b']) ? ['b'] : [],
-        'interests' => [],
+        'interests' => array_values(array_diff(array_keys($boards), ['b'])),
     ];
-    foreach ($boards as $slug => $board) {
-        if ((string)($board['category'] ?? '') === 'Intereses') {
-            $scopes['interests'][] = $slug;
-        }
-    }
 
     $indexLinks = '';
     $sections = '';
@@ -330,21 +325,25 @@ function renderHome(array $allposts, array $config): string {
             . e((string)$board['name']) . ' <span class="index-board-slug">/' . e($slug) . '/</span></a>';
     }
 
-    $leftBoardGroupsHtml = '';
-    $rightBoardGroupsHtml = '';
+    $generalBoardGroupsHtml = '';
+    $cultureCreativeBoardGroupsHtml = '';
+    $interestBoardGroupsHtml = '';
     foreach ($boardGroups as $category => $links) {
         $groupHtml = '<div class="index-board-group"><h4>' . e($category) . '</h4>'
             . implode('', $links) . '</div>';
         if ($category === 'General') {
-            $leftBoardGroupsHtml .= $groupHtml;
+            $generalBoardGroupsHtml .= $groupHtml;
+        } elseif ($category === 'Cultura japonesa' || $category === 'Creativo') {
+            $cultureCreativeBoardGroupsHtml .= $groupHtml;
         } else {
-            $rightBoardGroupsHtml .= $groupHtml;
+            $interestBoardGroupsHtml .= $groupHtml;
         }
     }
     $boardsHtml = '<section class="index-boards-panel" id="tablones">'
         . '<h3 class="index-section-title">Tablones</h3><div class="index-boards">'
-        . '<div class="index-board-column">' . $leftBoardGroupsHtml . '</div>'
-        . '<div class="index-board-column">' . $rightBoardGroupsHtml . '</div></div></section>';
+        . '<div class="index-board-column">' . $generalBoardGroupsHtml . '</div>'
+        . '<div class="index-board-column">' . $cultureCreativeBoardGroupsHtml . '</div>'
+        . '<div class="index-board-column">' . $interestBoardGroupsHtml . '</div></div></section>';
 
     $images = array_slice(array_reverse(array_values(array_filter(
         $allposts,
