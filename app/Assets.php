@@ -384,6 +384,8 @@ function generateStyles(array $config): string {
     .help-syntax { font-family: monospace; flex: 0 0 110px }
     .help-preview { flex: 0 0 100px; font-size: .97rem }
     .help-desc { flex: 1 1 auto; color: var(--help-desc-color) }
+    .privacy-content { padding: 4px 12px; line-height: 1.5 }
+    .privacy-content p { margin: 8px 0 }
     .rules-intro { margin: 10px auto; text-align: center }
     .rules-list { padding: 0 10px; list-style: none; }
     .rules-list li { margin-bottom: 10px; }

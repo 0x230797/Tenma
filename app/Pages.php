@@ -136,6 +136,41 @@ function renderHelp(array $config): string {
 }
 
 /**
+ * Genera la página informativa sobre privacidad y tratamiento de datos.
+ */
+function renderPrivacy(array $config): string {
+    $siteName = e((string)($config['title'] ?: 'Tenma'));
+    $title = ($config['title'] ?: 'Tenma') . ' - Privacidad';
+    $content = pageHeading($title, 'Información sobre los datos que maneja el sitio.') . '<div class="content-card">
+<h3 class="content-card-title">Publicaciones</h3>
+<div class="privacy-content">
+<p>No necesitas crear una cuenta. El contenido que envías —como el nombre o seudónimo, el asunto, el comentario y las imágenes— se publica en el tablón y puede ser visto, copiado o compartido por otras personas.</p>
+<p>Las publicaciones incluyen datos de fecha y hora y se asocian al tablón correspondiente. No incluyas información personal que no quieras hacer pública.</p>
+</div></div>
+<div class="content-card">
+<h3 class="content-card-title">Prevención de abuso</h3>
+<div class="privacy-content">
+<p>Para limitar el spam, aplicar tiempos de espera y gestionar bloqueos, ' . $siteName . ' deriva un hash de la dirección IP de conexión usando un secreto privado del servidor. Ese hash se guarda junto a la publicación; la aplicación no guarda la IP sin transformar en el registro de publicaciones.</p>
+<p>Los reportes de moderación guardan el motivo, la publicación reportada y la fecha del reporte. Los administradores pueden revisar y gestionar publicaciones, reportes y bloqueos.</p>
+</div></div>
+<div class="content-card">
+<h3 class="content-card-title">Conservación y eliminación</h3>
+<div class="privacy-content">
+<p>Por tablón se conservan hasta 100 hilos activos. Al superar ese límite, un hilo pasa al archivo. El archivo conserva hasta 50 hilos; al excederlo, el hilo archivado más antiguo se elimina junto con sus respuestas, imágenes y reportes asociados.</p>
+<p>Los hashes usados para limitar actividad o aplicar bloqueos pueden conservarse mientras la medida antiabuso correspondiente siga activa.</p>
+<p>La moderación también puede retirar contenido. El proveedor de alojamiento o el servidor web podrían conservar registros técnicos de acceso —por ejemplo, dirección IP, hora y recurso solicitado— según su propia configuración y política de retención; ' . $siteName . ' no controla esos registros.</p>
+</div></div>
+<div class="content-card">
+<h3 class="content-card-title">Almacenamiento en tu navegador</h3>
+<div class="privacy-content">
+<p>El navegador puede guardar localmente tu tema visual, las publicaciones que ocultaste y si cerraste el aviso de bienvenida. Estos datos permanecen en tu dispositivo y no se envían a ' . $siteName . '.</p>
+<p>La sesión del panel de administración usa una cookie necesaria para autenticar al administrador; no se usa para crear cuentas de usuarios.</p>
+</div></div>';
+
+    return renderPage($title, $content, $config);
+}
+
+/**
  * Genera la página de donaciones con los métodos configurados por el sitio.
  */
 function renderDonate(array $config): string {
@@ -537,7 +572,7 @@ function renderBoard(
         </tr>
     </tbody>
 </table>
-<p class="post-form-hint">Puedes leer las <a href="' . e(pageUrl('rules')) . '">reglas</a> y la <a href="' . e(pageUrl('help')) . '">ayuda de formato</a>.</p>
+<p class="post-form-hint">Al publicar, el contenido será público. Para prevenir abusos, se guarda un hash derivado de la IP. Consulta <a href="' . e(pageUrl('privacy')) . '">Privacidad</a>, las <a href="' . e(pageUrl('rules')) . '">reglas</a> y la <a href="' . e(pageUrl('help')) . '">ayuda de formato</a>.</p>
 </form></div></div>';
 
     $postHtml = '';

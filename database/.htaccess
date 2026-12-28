@@ -1,4 +1,4 @@
-# Tenma-htaccess-version: 13
+# Tenma-htaccess-version: 14
 Options -Indexes
 <IfModule mod_authz_core.c>
     Require all denied

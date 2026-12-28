@@ -1,4 +1,4 @@
-# Tenma-htaccess-version: 13
+# Tenma-htaccess-version: 14
 Options -Indexes
 
 <IfModule mod_rewrite.c>
@@ -6,11 +6,13 @@ Options -Indexes
     RewriteRule ^$ index.php?view=home [L,QSA]
     RewriteRule ^reglas/?$ index.php?view=rules [L,QSA]
     RewriteRule ^ayuda/?$ index.php?view=help [L,QSA]
+    RewriteRule ^privacidad/?$ index.php?view=privacy [L,QSA]
     RewriteRule ^donaciones/?$ index.php?view=donate [L,QSA]
     RewriteRule ^noticias/?$ index.php?view=news [L,QSA]
     RewriteRule ^contacto/?$ index.php?view=contact [L,QSA]
     RewriteRule ^rules/?$ index.php?view=rules [L,QSA]
     RewriteRule ^help/?$ index.php?view=help [L,QSA]
+    RewriteRule ^privacy/?$ index.php?view=privacy [L,QSA]
     RewriteRule ^overboard/pagina/([0-9]+)/?$ index.php?view=overboard&p=$1 [L,QSA]
     RewriteRule ^overboard(?:/page/([0-9]+))?/?$ index.php?view=overboard&p=$1 [L,QSA]
     RewriteRule ^([a-z0-9]+)/archivados/?$ index.php?view=archive&board=$1 [L,QSA]

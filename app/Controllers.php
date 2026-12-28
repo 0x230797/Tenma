@@ -1364,6 +1364,10 @@ function handlePageRequest(array $config): void {
         echo renderHelp($config);
         return;
     }
+    if ($view === 'privacy') {
+        echo renderPrivacy($config);
+        return;
+    }
     if ($view === 'contact') {
         echo renderContact($config);
         return;

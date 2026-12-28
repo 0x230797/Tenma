@@ -139,7 +139,7 @@ HTACCESS;
 
     return [
         $config['uploadfolder'] . '.htaccess' => <<<HTACCESS
-# Tenma-htaccess-version: 13
+# Tenma-htaccess-version: 14
 Options -ExecCGI -Indexes -Includes
 RemoveHandler .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
 AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .aspx .shtml
@@ -159,13 +159,13 @@ AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .pl .py .cgi .sh .asp .as
 HTACCESS,
 
         $config['databasefolder'] . '.htaccess' => <<<HTACCESS
-# Tenma-htaccess-version: 13
+# Tenma-htaccess-version: 14
 Options -Indexes
 {$denyAuthz}
 HTACCESS,
 
         '.htaccess' => <<<HTACCESS
-# Tenma-htaccess-version: 13
+# Tenma-htaccess-version: 14
 Options -Indexes
 
 <IfModule mod_rewrite.c>
@@ -173,11 +173,13 @@ Options -Indexes
     RewriteRule ^$ index.php?view=home [L,QSA]
     RewriteRule ^reglas/?$ index.php?view=rules [L,QSA]
     RewriteRule ^ayuda/?$ index.php?view=help [L,QSA]
+    RewriteRule ^privacidad/?$ index.php?view=privacy [L,QSA]
     RewriteRule ^donaciones/?$ index.php?view=donate [L,QSA]
     RewriteRule ^noticias/?$ index.php?view=news [L,QSA]
     RewriteRule ^contacto/?$ index.php?view=contact [L,QSA]
     RewriteRule ^rules/?$ index.php?view=rules [L,QSA]
     RewriteRule ^help/?$ index.php?view=help [L,QSA]
+    RewriteRule ^privacy/?$ index.php?view=privacy [L,QSA]
     RewriteRule ^overboard/pagina/([0-9]+)/?$ index.php?view=overboard&p=$1 [L,QSA]
     RewriteRule ^overboard(?:/page/([0-9]+))?/?$ index.php?view=overboard&p=$1 [L,QSA]
     RewriteRule ^([a-z0-9]+)/archivados/?$ index.php?view=archive&board=$1 [L,QSA]
@@ -229,7 +231,7 @@ function syncHtaccessFiles(array $config): void {
         $needsWrite = !is_file($path);
         if (!$needsWrite) {
             $existing = (string)@file_get_contents($path);
-            $needsWrite = strpos($existing, 'Tenma-htaccess-version: 13') === false;
+            $needsWrite = strpos($existing, 'Tenma-htaccess-version: 14') === false;
         }
         if ($needsWrite) {
             writeFileAtomic($path, $content);
@@ -290,10 +292,11 @@ function pageUrl(string $view, array $parameters = []): string {
     if ($view === 'home') {
         return siteUrl('');
     }
-    if ($view === 'rules' || $view === 'help' || $view === 'donate' || $view === 'news' || $view === 'contact') {
+    if ($view === 'rules' || $view === 'help' || $view === 'privacy' || $view === 'donate' || $view === 'news' || $view === 'contact') {
         $paths = [
             'rules' => 'reglas',
             'help' => 'ayuda',
+            'privacy' => 'privacidad',
             'donate' => 'donaciones',
             'news' => 'noticias',
             'contact' => 'contacto',
