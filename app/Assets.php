@@ -163,7 +163,7 @@ function generateStyles(array $config): string {
     body[data-theme="Tomorrow"] select,
     body[data-theme="Tomorrow"] textarea { border-color: var(--border-color); background-color: var(--menu-background); color: var(--text-color);}
     body[data-theme="Tomorrow"] input[type=file]::file-selector-button,
-    body[data-theme="Tomorrow"] input[type=file]::-webkit-file-upload-button { border: 1px solid var(--border-color); background-color: var(--menu-hover-background); color: var(--text-color);}
+    body[data-theme="Tomorrow"] input[type=file]::-webkit-file-upload-button { border: 1px solid var(--border-color); background-color: var(--menu-hover-background); color: var(--text-color); }
     .sidebar-toggle, .site-sidebar-close, .sidebar-backdrop { display: none; }
 
     /* ===== Enlaces ===== */
@@ -174,31 +174,20 @@ function generateStyles(array $config): string {
 
     /* ===== Clases estructurales de páginas ===== */
     .content-card, .error-page-card, .delete-expired-message, .index-welcome, .index-boards-panel,
-    .contact-method, .news-article, .news-empty, .report-form-card {
-        border: 1px solid var(--border-color);
-        background: var(--surface-background);
-    }
+    .contact-method, .news-article, .news-empty, .report-form-card { border: 1px solid var(--border-color); background: var(--surface-background); }
     .content-card, .error-page-card, .index-welcome, .index-boards-panel { margin: 1em 0; }
-    .content-card-title, .index-section-title, .contact-method h2, .news-article-header {
-        background: var(--section-color);
-    }
+    .content-card-title, .index-section-title, .contact-method h2, .news-article-header { background: var(--section-color); }
     .content-card-title, .index-section-title { margin: 0; padding: 3px 10px; }
-    .content-card-title, .index-section-title, .contact-method h2, .rules-index h2, .rules-group-header h2 {
-        font-size: 1.2rem;
-    }
+    .content-card-title, .index-section-title, .contact-method h2, .rules-index h2, .rules-group-header h2 { font-size: 1.2rem; }
     .error-page-content { margin: 0 0 10px; padding: 10px; text-align: center; }
     .delete-expired-message { padding: 12px; text-align: center; }
     .delete-expired-return { margin-top: 10px; }
     .fatal-error-page { margin: 3em 1em; font-family: sans-serif; text-align: center; }
     .site-footer { margin-top: 8px; padding: 4px 0; color: var(--text-color); font-size: .9rem; text-align: center; }
     .clear-posts, .clear-float { clear: both; }
-    .page-heading, .home-page-heading, .board-page-heading, .thread-page-heading, .admin-heading {
-        text-align: center;
-    }
+    .page-heading, .home-page-heading, .board-page-heading, .thread-page-heading, .admin-heading { text-align: center; }
     .page-heading, .home-page-heading, .board-page-heading, .thread-page-heading { margin: 8px 0; }
-    .page-heading h1, .home-page-heading h1, .board-page-heading h1, .thread-page-heading h1, .admin-heading h1 {
-        margin: 0 0 5px;
-    }
+    .page-heading h1, .home-page-heading h1, .board-page-heading h1, .thread-page-heading h1, .admin-heading h1 { margin: 0 0 5px;}
     .page-heading p, .board-page-heading p { font-size: .92rem; line-height: 1.4; }
     .home-admin-clear { clear: both; }
     .home-admin-link { text-align: end; }
@@ -449,10 +438,7 @@ function generateStyles(array $config): string {
     .news-article-content { line-height: 1.55 }
     .news-empty { margin: 1em 0; padding: 10px; text-align: center }
     .admin-news-editor { display: grid; gap: 6px; margin: 10px 0 16px }
-    .report-form textarea, .admin-news-editor input[type=text], .admin-news-editor textarea {
-        width: 100%;
-        max-width: 100%;
-    }
+    .report-form textarea, .admin-news-editor input[type=text], .admin-news-editor textarea { width: 100%; max-width: 100%; }
     .admin-news-editor input[type=text], .admin-news-editor textarea { padding: 6px; font-family: inherit }
     .admin-news-editor textarea { min-height: 220px; resize: vertical }
     .admin-news-editor label { font-weight: bold }
