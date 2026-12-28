@@ -641,7 +641,7 @@ function renderArchivedThreads(
     $content = '<div class="board-column"><header class="board-page-heading"><h1>Archivo de /'
         . e($boardSlug) . '/ — ' . e((string)$board['name']) . '</h1><p>'
         . $totalArchived . ' de 50 hilos archivados · Solo lectura</p></header>'
-        . '<p><a href="' . e(boardUrl($boardSlug)) . '">Volver al tablón</a></p><hr>'
+        . '<p class="archive-return">[<a href="' . e(boardUrl($boardSlug)) . '">Regresar</a>]</p><hr>'
         . $table . '</div>';
 
     return renderPage($title, $content, $config, [], true);
